@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- When a `pull_request` run keeps the comment current and mabl's report is for an older head than the pull
+  request's, the comment says so in a line under its heading, with both commits and the `trigger-word` comment
+  that checks the new head, or only the commits when `trigger-word` is empty. Previously a push the workflow sent
+  nothing for, as with `send: false`, left the older head's report in the comment with nothing to say it was out
+  of date. Merge queue entries, merged pull requests and comment events are unchanged.
+
 ## 1.1.0
 
 - **A comment with text after the trigger word is now a stage request.** The action sends one `stage.requested`

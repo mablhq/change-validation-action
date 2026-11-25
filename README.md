@@ -158,7 +158,10 @@ publishes `error` for that case, and if you call the action yourself you can cop
 
 With `comment: true`, the action keeps one comment on the pull request with mabl's report of the change: for
 each application, the impacted tests (kept or left out, and why), the numbered coverage gaps, and how each
-stage's checks are going. It posts the markdown mabl renders, as is.
+stage's checks are going. It posts the markdown mabl renders, as is, with one addition: while a `pull_request` run
+keeps the comment current and the report is for an older head than the pull request's, as after a push your
+workflow sent nothing for, a line under the heading names both commits and the comment, your `trigger-word`, that
+checks the new head.
 
 - **On a pull request stage request** mabl took (`accepted` or `duplicate`), it keeps the comment current for up
   to `comment-wait-minutes`, reading the report every 20 seconds until each application the change reaches has its

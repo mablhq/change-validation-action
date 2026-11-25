@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 
 import {escapeInvisible} from './lib/policy-read.mjs';
 import {apiUrlOf, basicAuthorization} from './lib/mabl-api.mjs';
-import {MAX_ANNOTATION_CHARS, MINUTE_MS, TAKEN, TITLE, isObject, redactor, repositoryIdOf} from './lib/shared.mjs';
+import {COMMIT_SHA, MAX_ANNOTATION_CHARS, MINUTE_MS, TAKEN, TITLE, isObject, redactor, repositoryIdOf} from './lib/shared.mjs';
 import {annotation, shorten} from './lib/workflow-commands.mjs';
 
 export const REPORT_PATH = '/changeValidation/report';
@@ -73,6 +73,25 @@ export function analysesFinished(report) {
     .every((application) => isObject(application.analysis));
 }
 
+// The report's markdown, with a line after its header when the report is for an older head than
+// `pullRequestHead`. The trigger word is named only when it fits in a code span as typed.
+export function commentBody(report, {pullRequestHead, triggerWord}) {
+  const reportHead = report.pull_request_head_sha;
+  if (!COMMIT_SHA.test(String(reportHead ?? '')) || !COMMIT_SHA.test(String(pullRequestHead ?? '')) || reportHead === pullRequestHead) {
+    return report.markdown;
+  }
+  const word = String(triggerWord ?? '').trim();
+  const nameable = word !== '' && !word.includes('`') && escapeInvisible(word) === word;
+  const notice = `This report is for \`${reportHead.slice(0, 7)}\`; the pull request is now at \`${pullRequestHead.slice(0, 7)}\`.${nameable ? ` Comment \`${word}\` to check the new head.` : ''}`;
+  const lines = String(report.markdown).split('\n');
+  const headerLength = /^#/.test(lines[2] ?? '') ? 3 : 2;
+  const rest = lines.slice(headerLength);
+  while (rest.length > 0 && rest[0].trim() === '') {
+    rest.shift();
+  }
+  return [...lines.slice(0, headerLength), '', notice, ...(rest.length > 0 ? ['', ...rest] : [])].join('\n');
+}
+
 // Why a report can't be posted, or null.
 function unreadableReason(report) {
   if (!isObject(report) || !Array.isArray(report.applications)) {
@@ -119,9 +138,9 @@ const describeAnswer = ({status, body, error}) =>
 // Creates or updates the oldest comment this token wrote on the pull request whose first line is the
 // marker and whose data line names `report`'s session. With `reread`, the report is read again just
 // before the write, and the newer one is written when it names the same session; if that read fails
-// or names another session, it throws and writes nothing. Returns what it did and the report the
-// comment now shows.
-async function upsertComment({env, number, report, fetchImpl, reread}) {
+// or names another session, it throws and writes nothing. `render` turns a report into the comment's
+// body. Returns what it did and the report the comment now shows.
+async function upsertComment({env, number, report, fetchImpl, reread, render}) {
   const githubApiUrl = (env.GITHUB_API_URL || 'https://api.github.com').replace(/\/+$/, '');
   const graphqlUrl = env.GITHUB_GRAPHQL_URL || `${githubApiUrl}/graphql`;
   const [owner, name] = String(env.GITHUB_REPOSITORY ?? '').split('/');
@@ -175,7 +194,7 @@ async function upsertComment({env, number, report, fetchImpl, reread}) {
   }
   let latestReport = report;
   // Nothing is written when the comment already shows this report, so there is nothing to read again for.
-  if (reread && !(oldest && sameBody(oldest.body, report.markdown))) {
+  if (reread && !(oldest && sameBody(oldest.body, render(report)))) {
     const rereadReport = await reread();
     // An older report must not replace what a sending run may have just written, so a read that
     // fails or names another session writes nothing and leaves the next poll to start again.
@@ -187,7 +206,7 @@ async function upsertComment({env, number, report, fetchImpl, reread}) {
     }
     latestReport = rereadReport;
   }
-  const markdown = latestReport.markdown;
+  const markdown = render(latestReport);
   if (!oldest) {
     await graphql(CREATE_MUTATION, {subject, body: markdown});
     return {effect: 'created', latestReport};
@@ -232,6 +251,8 @@ export async function main({env = process.env, fetchImpl = fetch, sleep = (ms) =
   const minutesText = String(env.COMMENT_WAIT_MINUTES ?? '').trim();
   const minutes = /^[0-9]+$/.test(minutesText) ? Number(minutesText) : DEFAULT_WAIT_MINUTES;
   const deadline = now() + minutes * MINUTE_MS;
+  const pullRequestHead = env.GITHUB_EVENT_NAME === 'pull_request' && plan === 'wait' ? payload?.pull_request?.head?.sha : null;
+  const render = (report) => commentBody(report, {pullRequestHead, triggerWord: env.CHANGE_VALIDATION_TRIGGER_WORD});
   // A merged pull request's comment is read and posted again after one interval: a merge queue run that
   // read the report before the merge may post after this run's first write, and a single read may fail.
   const maxReads = {once: 1, merged: 2}[plan] ?? Infinity;
@@ -259,7 +280,7 @@ export async function main({env = process.env, fetchImpl = fetch, sleep = (ms) =
               return secondRead.status >= 200 && secondRead.status < 300 && !unreadableReason(secondRead.body) ? secondRead.body : null;
             }
           : undefined;
-        const upserted = await upsertComment({env, number, report: answer.body, fetchImpl, reread});
+        const upserted = await upsertComment({env, number, report: answer.body, fetchImpl, reread, render});
         latestReport = upserted.latestReport;
         log(`${commentLabel}: ${upserted.effect}`);
         posted = true;

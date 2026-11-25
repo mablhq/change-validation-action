@@ -612,6 +612,47 @@ describe("the comment with send 'false'", () => {
   });
 });
 
+describe('the line saying the report is for an older head', () => {
+  const REPORT_HEAD = `1234567${'f'.repeat(33)}`;
+  const NEW_HEAD = `89abcde${'0'.repeat(33)}`;
+  const LINE = 'This report is for `1234567`; the pull request is now at `89abcde`.';
+  const SYNCHRONIZE = {action: 'synchronize', pull_request: {number: 7, head: {sha: NEW_HEAD}}};
+  const reportFor = (head) => {
+    const report = reportOf({analysed: [true], text: 'mabl change validation'});
+    return {...report, ...(head ? {pull_request_head_sha: head} : {}), markdown: `${report.markdown}\n\n✅ **Complete**`};
+  };
+  const [marker, dataLine, heading] = reportFor().markdown.split('\n');
+  const withLine = (line) => [marker, dataLine, heading, '', line, '', '✅ **Complete**'].join('\n');
+  const postedFor = async ({head = REPORT_HEAD, env = {}, payload = SYNCHRONIZE} = {}) => {
+    const stubbed = stub({reports: [json(200, reportFor(head))]});
+    await step(stubbed, {CHANGE_VALIDATION_TRIGGER_WORD: '/mabl', ...env}, payload);
+    return stubbed.store.map((comment) => comment.body);
+  };
+
+  it('follows the header when the pull request moved past the head the report is for, after a request or with send false', async () => {
+    for (const env of [{}, {CHANGE_VALIDATION_SEND: 'false', CHANGE_VALIDATION_OUTCOME: 'comment_only'}]) {
+      assert.deepEqual(await postedFor({env}), [withLine(`${LINE} Comment \`/mabl\` to check the new head.`)], JSON.stringify(env));
+    }
+  });
+
+  it('names the configured trigger word, and none when it is empty or would break out of its code span', async () => {
+    assert.deepEqual(await postedFor({env: {CHANGE_VALIDATION_TRIGGER_WORD: ' /check '}}), [withLine(`${LINE} Comment \`/check\` to check the new head.`)]);
+    for (const word of ['', '/ma`bl', '/mabl‮']) {
+      assert.deepEqual(await postedFor({env: {CHANGE_VALIDATION_TRIGGER_WORD: word}}), [withLine(LINE)], JSON.stringify(word));
+    }
+  });
+
+  it('is left out when the heads match, when either is missing, and on a merge queue entry or a merged pull request', async () => {
+    const asIs = [reportFor().markdown];
+    assert.deepEqual(await postedFor({head: NEW_HEAD}), asIs);
+    assert.deepEqual(await postedFor({head: null}), asIs);
+    assert.deepEqual(await postedFor({head: 'not a sha'}), asIs);
+    assert.deepEqual(await postedFor({payload: {action: 'synchronize'}}), asIs);
+    assert.deepEqual(await postedFor({env: QUEUE_ENV}), asIs);
+    assert.deepEqual(await postedFor({payload: {...SYNCHRONIZE, action: 'closed', pull_request: {...SYNCHRONIZE.pull_request, merged: true}}}), asIs);
+  });
+});
+
 describe('what the step sends and prints', () => {
   it("escapes line breaks and invisible characters in mabl's answers, so no answer can forge a workflow command", async () => {
     const forged = `x\n::error::forged\r\n%0A \u202e`;
