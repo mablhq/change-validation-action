@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.3
+
+- The comment step keeps reading while any check is `waiting` or `running`, on every event it keeps the comment
+  current, not only after a comment's request. On a pull request stage request it used to stop as soon as every
+  analysis was there, about when the tests started, so the comment showed them `running` until a later run
+  refreshed it, and a test whose run mabl hadn't created by that read had no link to its run. It still stops at
+  `comment-wait-minutes`.
+- README: a direct caller should keep the merged pull request's run out of a concurrency group that doesn't cancel
+  in progress, since a run that keeps the comment current now holds the group until the tests finish, and the
+  merge would reach mabl only then.
+
 ## 1.1.2
 
 - With `send: false` on a comment event, the comment step keeps reading while any check is `waiting`, not only

@@ -589,19 +589,101 @@ describe("the comment with send 'false'", () => {
     });
   }
 
-  it('after a comment, keeps reading while a check waits on the agent, though every analysis is there', async () => {
+  it('keeps reading while a check waits on the agent or runs its tests, though every analysis is there', async () => {
     const issueComment = ['issue_comment', {action: 'created', issue: {number: 7, pull_request: {url: 'x'}}}];
-    for (const [eventName, payload, reads, last] of [issueComment.concat(5, 'passed'), ['pull_request', {action: 'synchronize'}, 2, 'waiting']]) {
-      const waiting = json(200, reportOf({analysed: [true], text: 'waiting', checks: ['waiting', 'not_requested']}));
+    const pullRequest = ['pull_request', {action: 'synchronize'}];
+    for (const [label, env, [eventName, payload], moving] of [
+      ['comment, waiting', COMMENT_ONLY, issueComment, 'waiting'],
+      ['send: false on a push, waiting', COMMENT_ONLY, pullRequest, 'waiting'],
+      ['stage request, running', {}, pullRequest, 'running'],
+    ]) {
+      const unsettled = json(200, reportOf({analysed: [true], text: moving, checks: [moving, 'not_requested']}));
       const stubbed = stub({
-        reports: [waiting, waiting, waiting, json(200, reportOf({analysed: [true], text: 'passed', checks: ['passed', 'not_requested']}))],
+        reports: [unsettled, unsettled, unsettled, json(200, reportOf({analysed: [true], text: 'passed', checks: ['passed', 'not_requested']}))],
         comments: [{id: 'IC_1', body: bodyOf('older', 's1-as'), author: OURS}],
       });
-      await step(stubbed, {...COMMENT_ONLY, GITHUB_EVENT_NAME: eventName}, payload);
+      await step(stubbed, {...env, GITHUB_EVENT_NAME: eventName}, payload);
 
-      assert.equal(stubbed.reads().length, reads, eventName);
-      assert.equal(stubbed.store[0].body, bodyOf(last, 's1-as'), eventName);
+      assert.equal(stubbed.store[0].body, bodyOf('passed', 's1-as'), label);
+      assert.ok(stubbed.reads().at(-1).at <= stubbed.reads()[0].at + 3 * POLL_INTERVAL_MS, `${label}: stops once settled`);
     }
+  });
+
+  it('stops once every analysis is there when no check can still move', async () => {
+    const stubbed = stub({reports: [json(200, reportOf({analysed: [true], text: 'queue not yet', checks: ['passed', 'not_requested', 'cant_tell']}))]});
+    await step(stubbed);
+
+    assert.equal(stubbed.reads().length, 1);
+  });
+
+  it("ends on the merged run's report when a pull request run's last write lands after it", async () => {
+    // One comment and one mabl report shared by both runs. The pull request run reads a settled report before the
+    // merge and its write is held until the merged run has written, so it lands stale and the run stops; the merged
+    // run's second read must put the newer report back.
+    const store = [{id: 'IC_1', body: bodyOf('older', 's1-as'), author: OURS}];
+    const written = [];
+    let merged = false;
+    const signal = () => {
+      let open;
+      return Object.assign(new Promise((resolve) => (open = resolve)), {open: () => open()});
+    };
+    const mergedWrote = signal();
+    const staleWritten = signal();
+    const run = ({holdUpdate, holdSleep, sentMerge = false}) => {
+      let clock = Date.parse('2026-11-18T12:00:00Z');
+      let updates = 0;
+      return {
+        now: () => clock,
+        sleep: async (ms) => {
+          clock += ms;
+          await holdSleep?.();
+        },
+        fetchImpl: async (url, init = {}) => {
+          if (String(url) === `${MABL}${REPORT_PATH}`) {
+            // The merged run's stage request was taken before its first read.
+            merged ||= sentMerge;
+            const report = merged
+              ? reportOf({analysed: [true], text: 'merged', checks: ['passed', 'not_requested']})
+              : reportOf({analysed: [true], text: 'before the merge', checks: ['passed', 'not_requested']});
+            return new Response(JSON.stringify(report), {status: 200});
+          }
+          const {query, variables} = JSON.parse(init.body);
+          if (query.includes('viewer')) {
+            const data = {viewer: {login: VIEWER}, repository: {pullRequest: {id: 'PR_7', comments: {nodes: store, pageInfo: {hasNextPage: false}}}}};
+            return new Response(JSON.stringify({data}), {status: 200});
+          }
+          updates += 1;
+          await holdUpdate?.(updates);
+          store[0].body = variables.body;
+          written.push(variables.body);
+          return new Response(JSON.stringify({data: {}}), {status: 200});
+        },
+      };
+    };
+    const pullRequestRun = run({
+      holdUpdate: async (n) => {
+        if (n === 1) {
+          await mergedWrote;
+          staleWritten.open();
+        }
+      },
+    });
+    const mergedRun = run({sentMerge: true, holdSleep: () => staleWritten});
+    const mergedWrite = mergedRun.fetchImpl;
+    mergedRun.fetchImpl = async (url, init) => {
+      const answer = await mergedWrite(url, init);
+      if (written.length === 1 && written[0] === bodyOf('merged', 's1-as')) {
+        mergedWrote.open();
+      }
+      return answer;
+    };
+    await Promise.all([
+      step(pullRequestRun, {}, {action: 'synchronize'}),
+      step(mergedRun, {CHANGE_VALIDATION_OUTCOME: 'accepted'}, {action: 'closed', pull_request: {merged: true}}),
+    ]);
+
+    assert.deepEqual(written.slice(0, 2), [bodyOf('merged', 's1-as'), bodyOf('before the merge', 's1-as')]);
+    assert.equal(store[0].body, bodyOf('merged', 's1-as'));
   });
 
   it('stops at comment-wait-minutes', async () => {

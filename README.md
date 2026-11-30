@@ -168,11 +168,12 @@ checks the new head.
 
 - **On a pull request stage request** mabl took (`accepted` or `duplicate`), it keeps the comment current for up
   to `comment-wait-minutes`, reading the report every 20 seconds until each application the change reaches has its
-  analysis. Give the job `pull-requests: write` and a `timeout-minutes` of at least `comment-wait-minutes` + 5.
+  analysis and no check is still `waiting` on mabl's agent or `running` its tests, so the comment shows the tests'
+  results. Give the job `pull-requests: write` and a `timeout-minutes` of at least `comment-wait-minutes` + 5.
 - **On an awaited merge queue entry**, it updates the comment once, after the status is published.
 - **With `send: false`**, on a pull request or comment event, it keeps the comment current the same way, without
-  sending anything. On a comment event it also keeps reading while any check is waiting on mabl's agent, so a
-  comment's request at a head mabl already analysed shows what the request led to, not the earlier result.
+  sending anything. After a comment's request at a head mabl already analysed, a check reads `waiting` until
+  mabl's agent acts on it, so the comment shows what the request led to, not the earlier result.
 - **On a merged pull request** mabl took (`accepted` or `duplicate`), it updates the comment so it shows what
   became of the pull request's mabl branch, then reads and posts once more 20 seconds later, in case a merge queue
   run that read the report before the merge posted over it.
@@ -186,7 +187,10 @@ The comment can't change the request's outcome, outputs or commit status: a fail
 line or one warning, never a failed step. It updates the oldest comment the same token wrote for the same mabl
 agent, found by the marker on its first line, and never edits anyone else's. Nothing is deleted. Give
 `pull_request` runs a concurrency group per pull request, as the reusable workflow does, so overlapping runs don't
-leave a duplicate.
+leave a duplicate. Keep the merged pull request's run out of that group, as `examples/pull-request-merged.yml` does,
+unless the group cancels in progress: queued behind a run that keeps the comment current, mabl hears of the merge,
+and merges the pull request's mabl branch, only when that run ends, up to `comment-wait-minutes` later. The
+merged run's comment write needs no ordering: it reads and posts again 20 seconds later.
 
 A tool that reads the comment should read its hidden data line (`<!-- mabl-change-validation-data {json} -->`), not
 the prose.
