@@ -94,6 +94,13 @@ export function commentBody(report, {pullRequestHead, triggerWord}) {
   return [...lines.slice(0, headingEnd), '', notice, ...(rest.length > 0 ? ['', ...rest] : [])].join('\n');
 }
 
+// Whether a stage mabl was asked for still waits on the agent, as after a comment's request at a head
+// it already analysed.
+export function checkWaiting(report) {
+  const stages = Array.isArray(report.status?.stages) ? report.status.stages : [];
+  return stages.some((stage) => Array.isArray(stage?.checks) && stage.checks.some((check) => check?.status === 'waiting'));
+}
+
 // Why a report can't be posted, or null.
 function unreadableReason(report) {
   if (!isObject(report) || !Array.isArray(report.applications)) {
@@ -339,6 +346,7 @@ export async function main({env = process.env, fetchImpl = fetch, sleep = (ms) =
       warn(`pull request #${number}'s unmerged branch notice not posted: ${error.message}`);
     }
   }
+  const afterComment = env.GITHUB_EVENT_NAME === 'issue_comment';
   const apiKey = env.MABL_API_KEY ?? '';
   const workspaceId = String(env.MABL_WORKSPACE_ID ?? '').trim();
   if (!workspaceId) {
@@ -396,7 +404,7 @@ export async function main({env = process.env, fetchImpl = fetch, sleep = (ms) =
         }
         log(`${commentLabel}: not posted this time (${error.message})`);
       }
-      if (plan === 'wait' && posted && analysesFinished(latestReport)) {
+      if (plan === 'wait' && posted && analysesFinished(latestReport) && !(afterComment && checkWaiting(latestReport))) {
         return;
       }
     } else {

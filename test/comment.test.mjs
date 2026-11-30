@@ -22,10 +22,10 @@ const OURS = {__typename: 'Bot', login: 'github-actions'};
 const json = (status, body) => ({status, body: JSON.stringify(body)});
 
 // One application per entry of `analysed`: true gives it an analysis, false none yet.
-const reportOf = ({analysed = [false], text = 'analysing', session = 's1-as', applications} = {}) => ({
+const reportOf = ({analysed = [false], text = 'analysing', session = 's1-as', applications, checks = []} = {}) => ({
   session_id: session,
   reference: {type: 'pull_request', id: 'github.com/org/repo#7'},
-  status: {status: 'pending', stages: []},
+  status: {status: 'pending', stages: [{stage: 'pull_request', checks: checks.map((status) => ({status}))}]},
   applications:
     applications ??
     analysed.map((done, index) => ({
@@ -588,6 +588,21 @@ describe("the comment with send 'false'", () => {
       assert.deepEqual(warnings(lines), []);
     });
   }
+
+  it('after a comment, keeps reading while a check waits on the agent, though every analysis is there', async () => {
+    const issueComment = ['issue_comment', {action: 'created', issue: {number: 7, pull_request: {url: 'x'}}}];
+    for (const [eventName, payload, reads, last] of [issueComment.concat(5, 'passed'), ['pull_request', {action: 'synchronize'}, 2, 'waiting']]) {
+      const waiting = json(200, reportOf({analysed: [true], text: 'waiting', checks: ['waiting', 'not_requested']}));
+      const stubbed = stub({
+        reports: [waiting, waiting, waiting, json(200, reportOf({analysed: [true], text: 'passed', checks: ['passed', 'not_requested']}))],
+        comments: [{id: 'IC_1', body: bodyOf('older', 's1-as'), author: OURS}],
+      });
+      await step(stubbed, {...COMMENT_ONLY, GITHUB_EVENT_NAME: eventName}, payload);
+
+      assert.equal(stubbed.reads().length, reads, eventName);
+      assert.equal(stubbed.store[0].body, bodyOf(last, 's1-as'), eventName);
+    }
+  });
 
   it('stops at comment-wait-minutes', async () => {
     const stubbed = stub({reports: [json(200, reportOf({text: 'analysing'}))]});

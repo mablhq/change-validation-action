@@ -171,7 +171,8 @@ checks the new head.
   analysis. Give the job `pull-requests: write` and a `timeout-minutes` of at least `comment-wait-minutes` + 5.
 - **On an awaited merge queue entry**, it updates the comment once, after the status is published.
 - **With `send: false`**, on a pull request or comment event, it keeps the comment current the same way, without
-  sending anything.
+  sending anything. On a comment event it also keeps reading while any check is waiting on mabl's agent, so a
+  comment's request at a head mabl already analysed shows what the request led to, not the earlier result.
 - **On a merged pull request** mabl took (`accepted` or `duplicate`), it updates the comment so it shows what
   became of the pull request's mabl branch, then reads and posts once more 20 seconds later, in case a merge queue
   run that read the report before the merge posted over it.
