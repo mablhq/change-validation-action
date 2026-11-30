@@ -222,8 +222,8 @@ mabl answers the merged event with what became of the pull request's mabl branch
 | `nothing_to_merge` | Open, with no edit to merge | Passes, with a notice |
 | `not_open` | It doesn't exist, is already merged, or isn't a working branch | Passes, with a notice |
 | `left` | The policy doesn't set `merge_mabl_branches`, so mabl left it open | Passes, with a notice |
-| `diverged` | master changed after the branch for a test or flow, so mabl left it open | **Fails**, naming the branch and those tests and flows; with `comment`, posts a notice that mentions the author and merger |
-| `failed` | The merge failed, and the branch may be partly merged | **Fails**, naming the branch; with `comment`, posts the same notice |
+| `diverged` | master changed after the branch for a test or flow, so mabl left it open | **Fails**, naming the branch and those tests and flows; with `comment`, also posts a separate comment mentioning the author and merger |
+| `failed` | The merge failed, and the branch may be partly merged | **Fails**, naming the branch; with `comment`, also posts the same separate comment |
 
 When no stage ran on a mabl branch there is nothing to merge, and the step passes with a notice saying so. An
 outcome this version of the action doesn't know passes with a warning.

@@ -408,17 +408,29 @@ describe("the notice when a merged pull request's mabl branch didn't merge", () 
     assert.ok(lines.includes("pull request #7's unmerged branch notice: already posted"));
   });
 
+  it('posts one notice per mabl session, so a second workspace on the same token is still told', async () => {
+    const stubbed = stub({comments: [{id: 'IC_9', body: `${UNMERGED_MARKER}\n<!-- session sess-a -->\nearlier`, author: OURS}]});
+    const lines = await step(stubbed, {CHANGE_VALIDATION_UNMERGED: UNMERGED, CHANGE_VALIDATION_SESSION: 'sess-b'}, MERGED);
+    assert.equal(notices(stubbed).length, 2);
+    assert.ok(lines.includes("pull request #7's unmerged branch notice: posted"));
+
+    const again = await step(stubbed, {CHANGE_VALIDATION_UNMERGED: UNMERGED, CHANGE_VALIDATION_SESSION: 'sess-b'}, MERGED);
+    assert.equal(notices(stubbed).length, 2);
+    assert.ok(again.includes("pull request #7's unmerged branch notice: already posted"));
+  });
+
   it("names nobody who is a bot or the same person twice, and keeps mabl's names from mentioning anyone or adding markdown", async () => {
     const stubbed = stub();
     await step(
       stubbed,
-      {CHANGE_VALIDATION_UNMERGED: JSON.stringify([{name: 'b`@team', outcome: 'diverged', entities: [{type: 'test**', name: '`@all` *x*'}], more: 0}])},
+      {CHANGE_VALIDATION_UNMERGED: JSON.stringify([{name: 'b`@team', outcome: 'diverged', entities: [null, {type: 'test**', name: '`@all` *x*'}], more: '9'}])},
       {action: 'closed', pull_request: {merged: true, user: {login: 'ops-bot', type: 'Bot'}, merged_by: {login: 'ops-bot', type: 'Bot'}}},
     );
 
     const [notice] = notices(stubbed);
     assert.ok(notice.body.split('\n')[1].startsWith('this pull request merged'));
     assert.ok(notice.body.includes("- `b'@team`: master changed after the branch for entity `'@all' *x*`."));
+    assert.ok(!notice.body.includes(' more'));
   });
 
   it('posts nothing when every branch merged, or the pull request was only opened', async () => {

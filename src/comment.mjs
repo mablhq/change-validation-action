@@ -225,11 +225,11 @@ const GITHUB_LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const codeSpan = (text) => `\`${String(text ?? '').replace(/[`\r\n]/g, "'") || 'unnamed'}\``;
 
 function unmergedLine(branch) {
-  const named = Array.isArray(branch.entities) ? branch.entities.map((entity) => `${/^[a-z_]+$/.test(entity.type) ? entity.type : 'entity'} ${codeSpan(entity.name)}`) : [];
-  const more = branch.more > 0 ? ` and ${branch.more} more` : '';
   if (branch.outcome === 'failed') {
     return `- ${codeSpan(branch.name)}: the merge into master failed, and the branch may be partly merged. Check it and finish the merge by hand in mabl.`;
   }
+  const named = Array.isArray(branch.entities) ? branch.entities.filter(isObject).map((entity) => `${/^[a-z_]+$/.test(entity.type) ? entity.type : 'entity'} ${codeSpan(entity.name)}`) : [];
+  const more = Number.isInteger(branch.more) && branch.more > 0 ? ` and ${branch.more} more` : '';
   const movedPast = named.length > 0 ? ` for ${named.join(', ')}${more}` : '';
   return `- ${codeSpan(branch.name)}: master changed after the branch${movedPast}. Merge the branch into master by hand in mabl.`;
 }
@@ -242,10 +242,19 @@ function mentionsOf(payload) {
   return [...new Set(people)].map((login) => `@${login}`);
 }
 
-export function unmergedNotice({branches, payload}) {
+// The second line names the mabl agent's session, so workspaces sharing a token each get their own notice.
+const sessionLineOf = (session) => (session ? `<!-- session ${encodeURIComponent(session)} -->` : null);
+const noticeSessionLine = (text) => {
+  const line = String(text).split(/\r?\n/, 2)[1] ?? '';
+  return /^<!-- session \S+ -->$/.test(line) ? line : null;
+};
+
+export function unmergedNotice({branches, payload, session = ''}) {
   const mentions = mentionsOf(payload);
+  const sessionLine = sessionLineOf(session);
   return [
     UNMERGED_MARKER,
+    ...(sessionLine ? [sessionLine] : []),
     `${mentions.length > 0 ? `${mentions.join(' ')}: ` : ''}this pull request merged, but mabl couldn't merge its mabl branch into master, so master's tests don't have its test changes yet. Other pull requests' checks can fail on those tests until the branch is merged.`,
     '',
     ...branches.map(unmergedLine),
@@ -253,15 +262,22 @@ export function unmergedNotice({branches, payload}) {
 }
 
 // A new comment, so that GitHub notifies the people it names, where an edit to the report comment notifies nobody.
-// Posted once per pull request: a re-run finds it and posts nothing.
+// Posted once per pull request and mabl session: a re-run finds it and posts nothing.
 async function postUnmergedNotice({env, number, payload, branches, fetchImpl}) {
   const [owner, name] = String(env.GITHUB_REPOSITORY ?? '').split('/');
   const graphql = githubGraphql({env, fetchImpl});
-  const {subject, comment} = await findOwnComment({graphql, owner, name, number, matches: (body) => firstLine(body) === UNMERGED_MARKER});
+  const session = String(env.CHANGE_VALIDATION_SESSION ?? '');
+  const {subject, comment} = await findOwnComment({
+    graphql,
+    owner,
+    name,
+    number,
+    matches: (body) => firstLine(body) === UNMERGED_MARKER && noticeSessionLine(body) === sessionLineOf(session),
+  });
   if (comment) {
     return 'already posted';
   }
-  await graphql(CREATE_MUTATION, {subject, body: unmergedNotice({branches, payload})});
+  await graphql(CREATE_MUTATION, {subject, body: unmergedNotice({branches, payload, session})});
   return 'posted';
 }
 
