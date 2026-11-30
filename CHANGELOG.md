@@ -1,11 +1,17 @@
 # Changelog
 
-## Unreleased
+## 1.1.1
 
 - With `comment`, when a merged pull request's mabl branch didn't merge into master (`diverged` or `failed`), the
-  action posts a separate comment, once, that mentions the pull request's author and whoever merged it, names the
-  branch and the tests and flows master moved past, and says to merge it by hand in mabl. Until then master's tests
-  lack the pull request's test changes, and the failed step and the edited report comment alone went unnoticed.
+  action posts a separate comment, once per mabl session, that mentions the pull request's author and whoever
+  merged it, names the branch and the tests and flows master moved past, and says to merge it by hand in mabl.
+  Until then master's tests lack the pull request's test changes, and the failed step and the edited report
+  comment alone went unnoticed.
+- When a `pull_request` run keeps the comment current and mabl's report is for an older head than the pull
+  request's head on GitHub, the comment says so in a line under its heading, with both commits and the `trigger-word` comment
+  that checks the new head, or only the commits when `trigger-word` is empty. Previously a push the workflow sent
+  nothing for, as with `send: false`, left the older head's report in the comment with nothing to say it was out
+  of date. Merge queue entries, merged pull requests and comment events are unchanged.
 
 ## 1.1.0
 

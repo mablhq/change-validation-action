@@ -42,7 +42,7 @@ const DONE = json(200, reportOf({analysed: [true], text: 'done'}));
 // mabl's report route and GitHub's GraphQL, on a clock that sleeping moves. `reports` answers each
 // read in order, the last repeating; `comments` is the pull request's, which the mutations change.
 // `graphqlAnswer(query)` may answer a GraphQL call in place of the store.
-function stub({reports = [DONE], comments = [], viewer = VIEWER, graphqlAnswer = () => undefined} = {}) {
+function stub({reports = [DONE], comments = [], viewer = VIEWER, graphqlAnswer = () => undefined, pullRequestHead} = {}) {
   const calls = [];
   let clock = Date.parse('2026-11-18T12:00:00Z');
   const store = comments.map((comment) => ({...comment}));
@@ -60,7 +60,7 @@ function stub({reports = [DONE], comments = [], viewer = VIEWER, graphqlAnswer =
       if (answer !== undefined) {
         // Answered by the test.
       } else if (query.includes('viewer')) {
-        answer = json(200, {data: {viewer: {login: viewer}, repository: {pullRequest: {id: 'PR_7', comments: {nodes: store, pageInfo: {hasNextPage: false}}}}}});
+        answer = json(200, {data: {viewer: {login: viewer}, repository: {pullRequest: {id: 'PR_7', headRefOid: pullRequestHead, comments: {nodes: store, pageInfo: {hasNextPage: false}}}}}});
       } else if (query.includes('addComment')) {
         created += 1;
         store.push({id: `IC_new${created}`, body: variables.body, author: OURS});
@@ -680,6 +680,54 @@ describe("the comment with send 'false'", () => {
       await step(stubbed, {GITHUB_EVENT_NAME: 'issue_comment', CHANGE_VALIDATION_SEND: send}, {action: 'created'});
       assert.equal(stubbed.calls.length, 0, send);
     }
+  });
+});
+
+describe('the line saying the report is for an older head', () => {
+  const REPORT_HEAD = `1234567${'f'.repeat(33)}`;
+  const NEW_HEAD = `89abcde${'0'.repeat(33)}`;
+  const LINE = 'This report is for `1234567`; the pull request is now at `89abcde`.';
+  const SYNCHRONIZE = {action: 'synchronize', pull_request: {number: 7, head: {sha: NEW_HEAD}}};
+  const reportFor = (head) => {
+    const report = reportOf({analysed: [true], text: 'mabl change validation'});
+    return {...report, ...(head ? {pull_request_head_sha: head} : {}), markdown: `${report.markdown}\n\n✅ **Complete**`};
+  };
+  const [marker, dataLine, heading] = reportFor().markdown.split('\n');
+  const withLine = (line) => [marker, dataLine, heading, '', line, '', '✅ **Complete**'].join('\n');
+  const postedFor = async ({head = REPORT_HEAD, live = NEW_HEAD, env = {}, payload = SYNCHRONIZE} = {}) => {
+    const stubbed = stub({reports: [json(200, reportFor(head))], pullRequestHead: live});
+    await step(stubbed, {CHANGE_VALIDATION_TRIGGER_WORD: '/mabl', ...env}, payload);
+    return stubbed.store.map((comment) => comment.body);
+  };
+
+  it('follows the heading when the pull request moved past the head the report is for, after a request or with send false', async () => {
+    for (const env of [{}, {CHANGE_VALIDATION_SEND: 'false', CHANGE_VALIDATION_OUTCOME: 'comment_only'}]) {
+      assert.deepEqual(await postedFor({env}), [withLine(`${LINE} Comment \`/mabl\` to check the new head.`)], JSON.stringify(env));
+    }
+  });
+
+  it("compares with the pull request's head on GitHub when the comment is written, not the event's", async () => {
+    const reran = {...SYNCHRONIZE, pull_request: {...SYNCHRONIZE.pull_request, head: {sha: REPORT_HEAD}}};
+    assert.deepEqual(await postedFor({payload: reran}), [withLine(`${LINE} Comment \`/mabl\` to check the new head.`)]);
+    assert.deepEqual(await postedFor({live: REPORT_HEAD}), [reportFor().markdown]);
+    assert.deepEqual(await postedFor({live: NEW_HEAD.toUpperCase()}), [withLine(`${LINE} Comment \`/mabl\` to check the new head.`)]);
+  });
+
+  it('names the configured trigger word, and none when it is empty or would break out of its code span', async () => {
+    assert.deepEqual(await postedFor({env: {CHANGE_VALIDATION_TRIGGER_WORD: ' /check '}}), [withLine(`${LINE} Comment \`/check\` to check the new head.`)]);
+    for (const word of ['', '/ma`bl', '/mabl‮']) {
+      assert.deepEqual(await postedFor({env: {CHANGE_VALIDATION_TRIGGER_WORD: word}}), [withLine(LINE)], JSON.stringify(word));
+    }
+  });
+
+  it('is left out when the heads match, when either is missing, and on a merge queue entry or a merged pull request', async () => {
+    const asIs = [reportFor().markdown];
+    assert.deepEqual(await postedFor({head: NEW_HEAD}), asIs);
+    assert.deepEqual(await postedFor({head: null}), asIs);
+    assert.deepEqual(await postedFor({head: 'not a sha'}), asIs);
+    assert.deepEqual(await postedFor({live: null}), asIs);
+    assert.deepEqual(await postedFor({env: QUEUE_ENV}), asIs);
+    assert.deepEqual(await postedFor({payload: {...SYNCHRONIZE, action: 'closed', pull_request: {...SYNCHRONIZE.pull_request, merged: true}}}), asIs);
   });
 });
 

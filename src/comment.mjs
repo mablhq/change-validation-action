@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 
 import {escapeInvisible} from './lib/policy-read.mjs';
 import {apiUrlOf, basicAuthorization} from './lib/mabl-api.mjs';
-import {MAX_ANNOTATION_CHARS, MINUTE_MS, TAKEN, TITLE, isObject, redactor, repositoryIdOf} from './lib/shared.mjs';
+import {COMMIT_SHA, MAX_ANNOTATION_CHARS, MINUTE_MS, TAKEN, TITLE, isObject, redactor, repositoryIdOf} from './lib/shared.mjs';
 import {annotation, shorten} from './lib/workflow-commands.mjs';
 
 export const REPORT_PATH = '/changeValidation/report';
@@ -25,7 +25,7 @@ const firstLine = (text) => String(text).split(/\r?\n/, 1)[0];
 const sameBody = (a, b) => String(a).replace(/\r\n/g, '\n').trimEnd() === String(b).replace(/\r\n/g, '\n').trimEnd();
 
 const FIND_QUERY =
-  'query($owner: String!, $name: String!, $number: Int!, $after: String) { viewer { login } repository(owner: $owner, name: $name) { pullRequest(number: $number) { id comments(first: 100, after: $after) { nodes { id body author { __typename login } } pageInfo { hasNextPage endCursor } } } } }';
+  'query($owner: String!, $name: String!, $number: Int!, $after: String) { viewer { login } repository(owner: $owner, name: $name) { pullRequest(number: $number) { id headRefOid comments(first: 100, after: $after) { nodes { id body author { __typename login } } pageInfo { hasNextPage endCursor } } } } }';
 const CREATE_MUTATION = 'mutation($subject: ID!, $body: String!) { addComment(input: {subjectId: $subject, body: $body}) { commentEdge { node { id } } } }';
 const UPDATE_MUTATION = 'mutation($id: ID!, $body: String!) { updateIssueComment(input: {id: $id, body: $body}) { issueComment { id } } }';
 
@@ -71,6 +71,27 @@ export function analysesFinished(report) {
   return report.applications
     .filter((application) => isObject(application) && application.applies === true && typeof application.mabl_application_id === 'string' && application.mabl_application_id !== '')
     .every((application) => isObject(application.analysis));
+}
+
+// The report's markdown, with a line after its heading when the report is for an older head than
+// `pullRequestHead`. The trigger word is named only when it fits in a code span as typed.
+export function commentBody(report, {pullRequestHead, triggerWord}) {
+  const reportHead = String(report.pull_request_head_sha ?? '').toLowerCase();
+  const currentHead = String(pullRequestHead ?? '').toLowerCase();
+  if (!COMMIT_SHA.test(reportHead) || !COMMIT_SHA.test(currentHead) || reportHead === currentHead) {
+    return report.markdown;
+  }
+  const word = String(triggerWord ?? '').trim();
+  const nameable = word !== '' && !word.includes('`') && escapeInvisible(word) === word;
+  const notice = `This report is for \`${reportHead.slice(0, 7)}\`; the pull request is now at \`${currentHead.slice(0, 7)}\`.${nameable ? ` Comment \`${word}\` to check the new head.` : ''}`;
+  const lines = String(report.markdown).split('\n');
+  // The report opens with the marker line and the data line, then a heading when it has one.
+  const headingEnd = /^#/.test(lines[2] ?? '') ? 3 : 2;
+  const rest = lines.slice(headingEnd);
+  while (rest.length > 0 && rest[0].trim() === '') {
+    rest.shift();
+  }
+  return [...lines.slice(0, headingEnd), '', notice, ...(rest.length > 0 ? ['', ...rest] : [])].join('\n');
 }
 
 // Why a report can't be posted, or null.
@@ -149,10 +170,11 @@ const authoredBy = (viewer) => (author) =>
   isObject(author) && typeof author.login === 'string' && (author.login === viewer || (author.__typename === 'Bot' && `${author.login}[bot]` === viewer));
 
 // Pages through the pull request's comments until `matches` finds this token's own comment. Returns the pull
-// request's node id and that comment, or null.
+// request's node id, its head on GitHub, and that comment, or null.
 async function findOwnComment({graphql, owner, name, number, matches}) {
   let after = null;
   let subject = null;
+  let head = null;
   for (let page = 0; page < MAX_COMMENT_PAGES; page += 1) {
     const data = await graphql(FIND_QUERY, {owner, name, number, after});
     const viewer = data?.viewer?.login;
@@ -161,30 +183,32 @@ async function findOwnComment({graphql, owner, name, number, matches}) {
       throw new CommentFailure(`GitHub named no ${pull ? 'login for the token' : `pull request #${number}`}`);
     }
     subject = pull.id;
+    head = pull.headRefOid;
     const own = authoredBy(viewer);
     const nodes = Array.isArray(pull.comments?.nodes) ? pull.comments.nodes : [];
     const found = nodes.find((node) => isObject(node) && own(node.author) && typeof node.body === 'string' && matches(node.body));
     if (found) {
-      return {subject, comment: found};
+      return {subject, head, comment: found};
     }
     if (pull.comments?.pageInfo?.hasNextPage !== true || nodes.length < COMMENTS_PER_PAGE) {
       break;
     }
     after = pull.comments.pageInfo.endCursor;
   }
-  return {subject, comment: null};
+  return {subject, head, comment: null};
 }
 
 // Creates or updates the oldest comment this token wrote on the pull request whose first line is the
 // marker and whose data line names `report`'s session. With `reread`, the report is read again just
 // before the write, and the newer one is written when it names the same session; if that read fails
-// or names another session, it throws and writes nothing. Returns what it did and the report the
-// comment now shows.
-async function upsertComment({env, number, report, fetchImpl, reread}) {
+// or names another session, it throws and writes nothing. `render(report, pullRequestHead)` turns a
+// report and the pull request's head on GitHub into the comment's body. Returns what it did and the
+// report the comment now shows.
+async function upsertComment({env, number, report, fetchImpl, reread, render}) {
   const [owner, name] = String(env.GITHUB_REPOSITORY ?? '').split('/');
   const graphql = githubGraphql({env, fetchImpl});
   const session = dataSession(report.markdown);
-  const {subject, comment: oldest} = await findOwnComment({
+  const {subject, head: currentHead, comment: oldest} = await findOwnComment({
     graphql,
     owner,
     name,
@@ -193,7 +217,7 @@ async function upsertComment({env, number, report, fetchImpl, reread}) {
   });
   let latestReport = report;
   // Nothing is written when the comment already shows this report, so there is nothing to read again for.
-  if (reread && !(oldest && sameBody(oldest.body, report.markdown))) {
+  if (reread && !(oldest && sameBody(oldest.body, render(report, currentHead)))) {
     const rereadReport = await reread();
     // An older report must not replace what a sending run may have just written, so a read that
     // fails or names another session writes nothing and leaves the next poll to start again.
@@ -205,7 +229,7 @@ async function upsertComment({env, number, report, fetchImpl, reread}) {
     }
     latestReport = rereadReport;
   }
-  const markdown = latestReport.markdown;
+  const markdown = render(latestReport, currentHead);
   if (!oldest) {
     await graphql(CREATE_MUTATION, {subject, body: markdown});
     return {effect: 'created', latestReport};
@@ -331,6 +355,9 @@ export async function main({env = process.env, fetchImpl = fetch, sleep = (ms) =
   const minutesText = String(env.COMMENT_WAIT_MINUTES ?? '').trim();
   const minutes = /^[0-9]+$/.test(minutesText) ? Number(minutesText) : DEFAULT_WAIT_MINUTES;
   const deadline = now() + minutes * MINUTE_MS;
+  const noticeWanted = env.GITHUB_EVENT_NAME === 'pull_request' && plan === 'wait';
+  const render = (report, pullRequestHead) =>
+    commentBody(report, {pullRequestHead: noticeWanted ? pullRequestHead : null, triggerWord: env.CHANGE_VALIDATION_TRIGGER_WORD});
   // A merged pull request's comment is read and posted again after one interval: a merge queue run that
   // read the report before the merge may post after this run's first write, and a single read may fail.
   const maxReads = {once: 1, merged: 2}[plan] ?? Infinity;
@@ -358,7 +385,7 @@ export async function main({env = process.env, fetchImpl = fetch, sleep = (ms) =
               return secondRead.status >= 200 && secondRead.status < 300 && !unreadableReason(secondRead.body) ? secondRead.body : null;
             }
           : undefined;
-        const upserted = await upsertComment({env, number, report: answer.body, fetchImpl, reread});
+        const upserted = await upsertComment({env, number, report: answer.body, fetchImpl, reread, render});
         latestReport = upserted.latestReport;
         log(`${commentLabel}: ${upserted.effect}`);
         posted = true;
