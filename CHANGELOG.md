@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.2
+
+- With `send: false` on a comment event, the comment step keeps reading while any check is `waiting`, not only
+  until every analysis is there. A comment's request at a head mabl had already analysed used to update the
+  comment once, about two seconds after the request, and stop before mabl acted on it, so the comment kept the
+  earlier result. Pull request events still stop once every analysis is there.
+
 ## 1.1.1
 
 - With `comment`, when a merged pull request's mabl branch didn't merge into master (`diverged` or `failed`), the
