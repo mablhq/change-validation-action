@@ -616,6 +616,76 @@ describe("the comment with send 'false'", () => {
     assert.equal(stubbed.reads().length, 1);
   });
 
+  it("ends on the merged run's report when a pull request run's last write lands after it", async () => {
+    // One comment and one mabl report shared by both runs. The pull request run reads a settled report before the
+    // merge and its write is held until the merged run has written, so it lands stale and the run stops; the merged
+    // run's second read must put the newer report back.
+    const store = [{id: 'IC_1', body: bodyOf('older', 's1-as'), author: OURS}];
+    const written = [];
+    let merged = false;
+    const signal = () => {
+      let open;
+      return Object.assign(new Promise((resolve) => (open = resolve)), {open: () => open()});
+    };
+    const mergedWrote = signal();
+    const staleWritten = signal();
+    const run = ({holdUpdate, holdSleep, sentMerge = false}) => {
+      let clock = Date.parse('2026-11-18T12:00:00Z');
+      let updates = 0;
+      return {
+        now: () => clock,
+        sleep: async (ms) => {
+          clock += ms;
+          await holdSleep?.();
+        },
+        fetchImpl: async (url, init = {}) => {
+          if (String(url) === `${MABL}${REPORT_PATH}`) {
+            // The merged run's stage request was taken before its first read.
+            merged ||= sentMerge;
+            const report = merged
+              ? reportOf({analysed: [true], text: 'merged', checks: ['passed', 'not_requested']})
+              : reportOf({analysed: [true], text: 'before the merge', checks: ['passed', 'not_requested']});
+            return new Response(JSON.stringify(report), {status: 200});
+          }
+          const {query, variables} = JSON.parse(init.body);
+          if (query.includes('viewer')) {
+            const data = {viewer: {login: VIEWER}, repository: {pullRequest: {id: 'PR_7', comments: {nodes: store, pageInfo: {hasNextPage: false}}}}};
+            return new Response(JSON.stringify({data}), {status: 200});
+          }
+          updates += 1;
+          await holdUpdate?.(updates);
+          store[0].body = variables.body;
+          written.push(variables.body);
+          return new Response(JSON.stringify({data: {}}), {status: 200});
+        },
+      };
+    };
+    const pullRequestRun = run({
+      holdUpdate: async (n) => {
+        if (n === 1) {
+          await mergedWrote;
+          staleWritten.open();
+        }
+      },
+    });
+    const mergedRun = run({sentMerge: true, holdSleep: () => staleWritten});
+    const mergedWrite = mergedRun.fetchImpl;
+    mergedRun.fetchImpl = async (url, init) => {
+      const answer = await mergedWrite(url, init);
+      if (written.length === 1 && written[0] === bodyOf('merged', 's1-as')) {
+        mergedWrote.open();
+      }
+      return answer;
+    };
+    await Promise.all([
+      step(pullRequestRun, {}, {action: 'synchronize'}),
+      step(mergedRun, {CHANGE_VALIDATION_OUTCOME: 'accepted'}, {action: 'closed', pull_request: {merged: true}}),
+    ]);
+
+    assert.deepEqual(written.slice(0, 2), [bodyOf('merged', 's1-as'), bodyOf('before the merge', 's1-as')]);
+    assert.equal(store[0].body, bodyOf('merged', 's1-as'));
+  });
+
   it('stops at comment-wait-minutes', async () => {
     const stubbed = stub({reports: [json(200, reportOf({text: 'analysing'}))]});
     await step(stubbed, {...COMMENT_ONLY, COMMENT_WAIT_MINUTES: '2'});

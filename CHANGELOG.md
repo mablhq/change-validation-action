@@ -7,6 +7,9 @@
   analysis was there, about when the tests started, so the comment showed them `running` until a later run
   refreshed it, and a test whose run mabl hadn't created by that read had no link to its run. It still stops at
   `comment-wait-minutes`.
+- README: a direct caller should keep the merged pull request's run out of a concurrency group that doesn't cancel
+  in progress, since a run that keeps the comment current now holds the group until the tests finish, and the
+  merge would reach mabl only then.
 
 ## 1.1.2
 

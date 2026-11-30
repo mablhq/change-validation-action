@@ -187,7 +187,10 @@ The comment can't change the request's outcome, outputs or commit status: a fail
 line or one warning, never a failed step. It updates the oldest comment the same token wrote for the same mabl
 agent, found by the marker on its first line, and never edits anyone else's. Nothing is deleted. Give
 `pull_request` runs a concurrency group per pull request, as the reusable workflow does, so overlapping runs don't
-leave a duplicate.
+leave a duplicate. Keep the merged pull request's run out of that group, as `examples/pull-request-merged.yml` does,
+unless the group cancels in progress: queued behind a run that keeps the comment current, mabl hears of the merge,
+and merges the pull request's mabl branch, only when that run ends, up to `comment-wait-minutes` later. The
+merged run's comment write needs no ordering: it reads and posts again 20 seconds later.
 
 A tool that reads the comment should read its hidden data line (`<!-- mabl-change-validation-data {json} -->`), not
 the prose.
