@@ -589,19 +589,31 @@ describe("the comment with send 'false'", () => {
     });
   }
 
-  it('after a comment, keeps reading while a check waits on the agent, though every analysis is there', async () => {
+  it('keeps reading while a check waits on the agent or runs its tests, though every analysis is there', async () => {
     const issueComment = ['issue_comment', {action: 'created', issue: {number: 7, pull_request: {url: 'x'}}}];
-    for (const [eventName, payload, reads, last] of [issueComment.concat(5, 'passed'), ['pull_request', {action: 'synchronize'}, 2, 'waiting']]) {
-      const waiting = json(200, reportOf({analysed: [true], text: 'waiting', checks: ['waiting', 'not_requested']}));
+    const pullRequest = ['pull_request', {action: 'synchronize'}];
+    for (const [label, env, [eventName, payload], moving] of [
+      ['comment, waiting', COMMENT_ONLY, issueComment, 'waiting'],
+      ['send: false on a push, waiting', COMMENT_ONLY, pullRequest, 'waiting'],
+      ['stage request, running', {}, pullRequest, 'running'],
+    ]) {
+      const unsettled = json(200, reportOf({analysed: [true], text: moving, checks: [moving, 'not_requested']}));
       const stubbed = stub({
-        reports: [waiting, waiting, waiting, json(200, reportOf({analysed: [true], text: 'passed', checks: ['passed', 'not_requested']}))],
+        reports: [unsettled, unsettled, unsettled, json(200, reportOf({analysed: [true], text: 'passed', checks: ['passed', 'not_requested']}))],
         comments: [{id: 'IC_1', body: bodyOf('older', 's1-as'), author: OURS}],
       });
-      await step(stubbed, {...COMMENT_ONLY, GITHUB_EVENT_NAME: eventName}, payload);
+      await step(stubbed, {...env, GITHUB_EVENT_NAME: eventName}, payload);
 
-      assert.equal(stubbed.reads().length, reads, eventName);
-      assert.equal(stubbed.store[0].body, bodyOf(last, 's1-as'), eventName);
+      assert.equal(stubbed.store[0].body, bodyOf('passed', 's1-as'), label);
+      assert.ok(stubbed.reads().at(-1).at <= stubbed.reads()[0].at + 3 * POLL_INTERVAL_MS, `${label}: stops once settled`);
     }
+  });
+
+  it('stops once every analysis is there when no check can still move', async () => {
+    const stubbed = stub({reports: [json(200, reportOf({analysed: [true], text: 'queue not yet', checks: ['passed', 'not_requested', 'cant_tell']}))]});
+    await step(stubbed);
+
+    assert.equal(stubbed.reads().length, 1);
   });
 
   it('stops at comment-wait-minutes', async () => {
