@@ -17,9 +17,12 @@ block.
 To analyze a change, the action sends mabl your policy file; the repository, branch and commits; the pull
 request's title, description (the first 8,000 characters, unless you pass your own `change-description`) and
 labels; the names of the changed files, grouped by application; and the diff totals. For a deployed commit it sends
-the titles of the pull requests merged since the base commit, and a request typed in a comment is sent as typed
-to the pull request's mabl agent. It never sends the contents of the files your change touches. Don't put secrets
-in a pull request's description or in a comment's request.
+the titles and labels of the pull requests merged since the base commit, and a request typed in a comment is sent
+as typed to the pull request's mabl agent.
+
+Text people write is sent as written: a pull request's title, description and labels, a comment's request, and any
+`change-description` you pass. Code or anything else pasted there reaches mabl with it, so keep secrets out of all
+of them.
 
 ## Before you start
 
