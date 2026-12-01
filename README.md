@@ -285,6 +285,9 @@ on:
   There is no fixed syntax to learn. The action reports that mabl took the request, not what the agent did with
   it. `duplicate` means mabl already had a request for that head at that moment, so the text wasn't applied
   again, and a request over 2,000 characters fails the step and sends nothing.
+- Only the first line is read, and text on later lines is not sent. A comment that doesn't start with `/mabl`
+  and a space, or isn't exactly `/mabl`, is skipped without a reply: that includes `/mabl` mid-sentence, on a
+  later line, or alone on the first line with more lines under it.
 - Any other comment is skipped. GitHub still lists a skipped run for every comment on an issue or pull request,
   which is why the trigger isn't in the quickstart.
 - Comments are taken only from owners, members and collaborators who have write access.
