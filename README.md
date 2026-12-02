@@ -72,7 +72,7 @@ of them.
    [examples/merge-queue-placeholder.yml](examples/merge-queue-placeholder.yml) too.
 
 For a stage that runs after a merge deploys, such as to a shared staging environment, see
-[examples/revision-after-deploy.yml](examples/revision-after-deploy.yml). To check the policy file on the pull
+[the deployed commit example](examples/revision-after-deploy.yml). To check the policy file on the pull
 requests that change it, see [examples/policy-check.yml](examples/policy-check.yml).
 
 ## The policy file
@@ -111,7 +111,7 @@ or the action refuses it. `base-sha` is the commit the environment ran before, w
 | `mablhq/change-validation-action/policy@v1` | Check a policy file at a commit and show what changes from another. See [policy/README.md](policy/README.md) |
 | `.github/workflows/pull-request.yml` | Reusable: pull request stages, and [comment commands](#comment-commands) if you add the trigger |
 | `.github/workflows/merge-queue.yml` | Reusable: a merge queue stage, awaited and published as a commit status |
-| `.github/workflows/deployed-commit.yml` | Reusable: a stage for a deployed commit (`scope: revision` in the policy). `revision.yml`, its earlier name, still works |
+| `.github/workflows/deployed-commit.yml` | Reusable: a stage for a deployed commit |
 | `.github/workflows/policy-check.yml` | Reusable: the policy check on pull requests |
 
 ## The action's inputs
@@ -132,7 +132,6 @@ or the action refuses it. `base-sha` is the commit the environment ran before, w
 | `require-expected-head` | `false` | `true` fails, sending nothing, when `expected-head-sha` is empty where it applies |
 | `head-sha`, `base-sha` | the event's | For a deployed commit: the commit, and the one the environment ran before |
 | `trigger-word` | | On `issue_comment`, the word a comment must start with, such as `/mabl`. See [Comment commands](#comment-commands) |
-| `command` | | On `issue_comment` without `trigger-word`, the text after your own trigger word, sent with the stage request to the pull request's mabl agent |
 | `comment` | `false` | `true` keeps one comment on the pull request with mabl's report. See [The pull request comment](#the-pull-request-comment) |
 | `comment-wait-minutes` | `15` | With `comment`, how long after a pull request stage request to keep the comment current |
 | `send` | `true` | `false` sends no stage request and only keeps the comment current; needs `comment: true`. See [Keeping the comment current without a request](#keeping-the-comment-current-without-a-request) |

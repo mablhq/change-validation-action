@@ -207,13 +207,13 @@ input. A stage you leave out has no checks.
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `scope` | `pull_request` or `revision` | `pull_request` | What a run of the stage belongs to: one pull request (`pull_request`), or a deployed commit that can hold many pull requests, such as a merge deployed to staging or a release tag (`revision`). |
-| `mabl_branch` | `match-pr` or `master` | `match-pr`, or `master` on a `revision` stage | The [mabl branch](https://help.mabl.com/hc/en-us/articles/17783159608468) tests run from. `match-pr` uses the pull request's mabl branch, or master when it has none. See [mabl branches](#mabl-branches). A `revision` stage has no pull request to match, so it must use `master`. |
+| `mabl_branch` | `match-pr` or `master` | `match-pr`, or `master` on a deployed commit's stage | The [mabl branch](https://help.mabl.com/hc/en-us/articles/17783159608468) tests run from. `match-pr` uses the pull request's mabl branch, or master when it has none. See [mabl branches](#mabl-branches). A deployed commit's stage has no pull request to match, so it must use `master`. |
 | `target` | Target | None | Replaces the application's `target`, one field at a time. |
 | `checks` | List of checks | None | What the stage runs. Each suite can appear once, and a stage takes at most one impacted check. See [Checks](#checks). |
 
 Set `scope: revision` on any stage your workflow never asks for on a pull request, such as a stage that runs after
 a merge deploys. A pull request's status waits on every `pull_request` stage in the policy, so a stage that's never
-requested keeps the status pending. mabl doesn't run a `revision` stage for a pull request, and it isn't part of
+requested keeps the status pending. mabl doesn't run such a stage for a pull request, and it isn't part of
 any pull request's status.
 
 Which workflow sends which scope:

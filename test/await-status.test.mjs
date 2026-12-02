@@ -846,7 +846,7 @@ describe('await mode on a merge queue entry', () => {
 });
 
 describe('await inputs', () => {
-  it('runs only on merge_group events and revisions, refusing anything else before doing anything', async () => {
+  it('runs only on merge_group events and deployed commits, refusing anything else before doing anything', async () => {
     for (const [eventName, payload] of [
       ['pull_request', prEvent],
       ['issue_comment', triggerComment],
@@ -857,7 +857,7 @@ describe('await inputs', () => {
       assert.equal(exitCode, 1);
       assert.equal(outputs.outcome, 'failed');
       assert.equal(stubbed.calls.length, 0);
-      assert.ok(lines.some((line) => line.startsWith('::error') && line.includes(`await mode runs on merge_group events and revisions (`) && line.endsWith(`not ${eventName}`)));
+      assert.ok(lines.some((line) => line.startsWith('::error') && line.includes(`await mode runs on merge_group events and deployed commits (`) && line.endsWith(`not ${eventName}`)));
     }
   });
 

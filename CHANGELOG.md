@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.4
+
+- The action's messages, input descriptions and docs say "deployed commit" where they said "revision". The policy's
+  `scope: revision` and the api's field names are unchanged.
+- The README, docs and examples show only `deployed-commit.yml` for deployed commits and `trigger-word` for comments.
+  Every workflow and input existing callers use works as before.
+
 ## 1.1.3
 
 - The comment step keeps reading while any check is `waiting` or `running`, on every event it keeps the comment
