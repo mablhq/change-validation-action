@@ -3,6 +3,8 @@
 # stage and publishes the result as `mabl-staging`, which a promotion to production can require. The stage
 # needs `scope: revision` in your policy file, as in examples/policy-shared-staging.yaml. Its checks need
 # `must_pass`: without it nothing holds the status back, and it reads success before the tests finish.
+# A push measures the change from its previous commit. The first push of a new branch or repository has none,
+# so that run fails unless you pass `base-sha`.
 name: mabl staging
 on:
   push:

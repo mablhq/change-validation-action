@@ -6,6 +6,11 @@
   `scope: revision` and the api's field names are unchanged.
 - The README, docs and examples show only `deployed-commit.yml` for deployed commits and `trigger-word` for comments.
   Every workflow and input existing callers use works as before.
+- Docs corrections: the account needs test impact analysis as well as generative AI features; `mabl policy
+  resolve` needs `mabl auth login` or `--api-key`; comment commands work only once the `issue_comment` trigger is
+  on the default branch; a first line of just the trigger word with more lines under it is sent by the action but
+  skipped by the reusable workflow; the policy reference lists a stage's `author_gaps`; and the deployed commit
+  example says a first push needs `base-sha`.
 
 ## 1.1.3
 
