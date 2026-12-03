@@ -462,13 +462,13 @@ async function buildRevisionRequest({eventName, payload, env, fetchImpl}) {
   if (!STAGE_NAME.test(stage)) {
     throw new Error(
       stage === ''
-        ? `stage is required on ${eventName}: the policy stage to validate, of scope revision`
+        ? `stage is required on ${eventName}: the policy stage to validate for the deployed commit, one with scope: revision`
         : `stage ${JSON.stringify(stage)} is not a policy stage name: a letter or digit, then letters, digits, - and _, up to 64 characters`,
     );
   }
   // A deleted branch pushed nothing; GITHUB_SHA is then the default branch's tip.
   if (eventName === 'push' && payload?.deleted === true) {
-    return {skip: 'a deleted ref pushed no revision'};
+    return {skip: 'a deleted ref pushed no commit to validate'};
   }
   // Each deployment's queued, in_progress and failure statuses would otherwise run the stage again.
   if (eventName === 'deployment_status' && payload?.deployment_status?.state !== 'success') {
@@ -487,7 +487,7 @@ async function buildRevisionRequest({eventName, payload, env, fetchImpl}) {
   const repositoryId = repositoryIdOf(serverUrl, repository);
 
   if (!(await isMerged({githubApiUrl, repository, head, eventName, payload, token, fetchImpl}))) {
-    throw new Refusal(`${head} is not on ${repository}'s default branch, and a revision has to be merged code`);
+    throw new Refusal(`${head} is not on ${repository}'s default branch, and a deployed commit has to be merged code`);
   }
   const range = await fetchRange({githubApiUrl, repository, base, head, token, fetchImpl});
   const graphqlUrl = env.GITHUB_GRAPHQL_URL || `${githubApiUrl}/graphql`;
@@ -576,7 +576,7 @@ async function buildRevisionRequest({eventName, payload, env, fetchImpl}) {
   if (provided) {
     const describedHead = String(env.CHANGE_DESCRIPTION_HEAD_SHA ?? '').trim().toLowerCase();
     if (describedHead !== head) {
-      throw new Error(`change-description-head-sha has to be the revision ${head}, got ${JSON.stringify(describedHead)}`);
+      throw new Error(`change-description-head-sha has to be the deployed commit ${head}, got ${JSON.stringify(describedHead)}`);
     }
   }
   return {
@@ -751,7 +751,7 @@ export async function buildRequest({eventName, payload, env, fetchImpl, now = Da
     number = Number(QUEUE_ENTRY.exec(String(queued?.head_ref ?? ''))?.[1]);
   } else {
     throw new Error(
-      `runs on pull_request, issue_comment and merge_group events, or for a revision on ${[...REVISION_EVENTS].join(', ')}; not ${eventName || 'none'}`,
+      `runs on pull_request, issue_comment and merge_group events, or for a deployed commit on ${[...REVISION_EVENTS].join(', ')}; not ${eventName || 'none'}`,
     );
   }
   const stage = String(env.CHANGE_VALIDATION_STAGE ?? '').trim();

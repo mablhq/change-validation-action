@@ -217,7 +217,7 @@ export async function awaitStage({env, fetchImpl, sleep, now, signalAfter, invok
   const minutes = /^[0-9]+$/.test(minutesText) ? Number(minutesText) : NaN;
   const failed = (message) => endWithErrorStatus({env, fetchImpl, signalAfter, print}, message);
   if (eventName !== 'merge_group' && !isRevision) {
-    return failed(`await mode runs on merge_group events and revisions (${[...REVISION_EVENTS].join(', ')}), not ${eventName || 'none'}`);
+    return failed(`await mode runs on merge_group events and deployed commits (${[...REVISION_EVENTS].join(', ')}), not ${eventName || 'none'}`);
   }
   if (!context) {
     return failed('status-context is required with await: the commit status context to publish');
@@ -226,7 +226,7 @@ export async function awaitStage({env, fetchImpl, sleep, now, signalAfter, invok
     return failed(`deadline-minutes has to be a whole number from 1 to ${MAX_DEADLINE_MINUTES}, got ${minutesText}`);
   }
 
-  const where = isRevision ? 'the revision' : 'the merge group';
+  const where = isRevision ? 'the deployed commit' : 'the merge group';
   const overall = budgetAt({invokedAt, minutes});
   const finishBy = overall + PUBLISH_GRACE_MS;
   // Every request while preparing and sending is cut off at the overall budget.

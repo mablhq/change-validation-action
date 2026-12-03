@@ -1,7 +1,6 @@
 name: mabl change validation (deployed commit, earlier name)
 
-# The earlier name of deployed-commit.yml, kept so workflows that call revision.yml keep working. It passes
-# every input through. New callers use deployed-commit.yml, which describes the inputs.
+# Kept for existing callers; it passes every input through to deployed-commit.yml.
 
 on:
   workflow_call:

@@ -12,7 +12,7 @@ inputs:
     description: "The id of the mabl workspace to validate in"
     required: true
   stage:
-    description: "The policy stage to validate, by the name your policy gives it (for example pull_request on pull_request events, merge_queue on merge_group, and a scope revision stage such as staging after a deploy); required"
+    description: "The policy stage to validate, by the name your policy gives it (for example pull_request on pull_request events, merge_queue on merge_group, and staging for a deployed commit, which needs scope: revision in the policy); required"
     required: false
     default: ''
   api-url:
@@ -20,11 +20,11 @@ inputs:
     required: false
     default: 'https://api.mabl.com'
   trigger-word:
-    description: "On issue_comment, the word a comment must start with, such as /mabl. The word sends a stage request for the pull request's current head, and the rest of the comment's first line, when there is any, goes with it to the pull request's mabl agent as a request in the commenter's own words (up to 2,000 characters); any other comment is skipped. The commenter must have write access, and the agent acts with the rights of the key that started it. When empty, every comment is taken, with command as its text"
+    description: "On issue_comment, the word a comment must start with, such as /mabl. The word sends a stage request for the pull request's current head, and the rest of the comment's first line, when there is any, goes with it to the pull request's mabl agent as a request in the commenter's own words (up to 2,000 characters); any other comment is skipped. The commenter must have write access, and the agent acts with the rights of the key that started it. When empty, every comment is taken"
     required: false
     default: ''
   command:
-    description: "On issue_comment without trigger-word, the comment's text after your own trigger word, sent with the stage request for the pull request's current head; ignored on pull_request and when trigger-word is set"
+    description: 'Kept for existing callers; use trigger-word'
     required: false
     default: ''
   change-description:

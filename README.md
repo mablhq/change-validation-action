@@ -38,7 +38,8 @@ of them.
 ## Quickstart
 
 1. **Add the policy file.** Copy [examples/policy.yaml](examples/policy.yaml) to `.mabl/policy.yaml`, fill in
-   the IDs from your workspace, and check it with the mabl CLI (`npm install -g @mablhq/mabl-cli`):
+   the IDs from your workspace, and check it with the mabl CLI (`npm install -g @mablhq/mabl-cli`), after
+   `mabl auth login` or with `--api-key`:
 
    ```sh
    mabl policy resolve --file .mabl/policy.yaml
@@ -72,7 +73,7 @@ of them.
    [examples/merge-queue-placeholder.yml](examples/merge-queue-placeholder.yml) too.
 
 For a stage that runs after a merge deploys, such as to a shared staging environment, see
-[examples/revision-after-deploy.yml](examples/revision-after-deploy.yml). To check the policy file on the pull
+[the deployed commit example](examples/revision-after-deploy.yml). To check the policy file on the pull
 requests that change it, see [examples/policy-check.yml](examples/policy-check.yml).
 
 ## The policy file
@@ -111,7 +112,7 @@ or the action refuses it. `base-sha` is the commit the environment ran before, w
 | `mablhq/change-validation-action/policy@v1` | Check a policy file at a commit and show what changes from another. See [policy/README.md](policy/README.md) |
 | `.github/workflows/pull-request.yml` | Reusable: pull request stages, and [comment commands](#comment-commands) if you add the trigger |
 | `.github/workflows/merge-queue.yml` | Reusable: a merge queue stage, awaited and published as a commit status |
-| `.github/workflows/deployed-commit.yml` | Reusable: a stage for a deployed commit (`scope: revision` in the policy). `revision.yml`, its earlier name, still works |
+| `.github/workflows/deployed-commit.yml` | Reusable: a stage for a deployed commit |
 | `.github/workflows/policy-check.yml` | Reusable: the policy check on pull requests |
 
 ## The action's inputs
@@ -132,7 +133,6 @@ or the action refuses it. `base-sha` is the commit the environment ran before, w
 | `require-expected-head` | `false` | `true` fails, sending nothing, when `expected-head-sha` is empty where it applies |
 | `head-sha`, `base-sha` | the event's | For a deployed commit: the commit, and the one the environment ran before |
 | `trigger-word` | | On `issue_comment`, the word a comment must start with, such as `/mabl`. See [Comment commands](#comment-commands) |
-| `command` | | On `issue_comment` without `trigger-word`, the text after your own trigger word, sent with the stage request to the pull request's mabl agent |
 | `comment` | `false` | `true` keeps one comment on the pull request with mabl's report. See [The pull request comment](#the-pull-request-comment) |
 | `comment-wait-minutes` | `15` | With `comment`, how long after a pull request stage request to keep the comment current |
 | `send` | `true` | `false` sends no stage request and only keeps the comment current; needs `comment: true`. See [Keeping the comment current without a request](#keeping-the-comment-current-without-a-request) |
@@ -268,6 +268,9 @@ on:
     types: [created]
 ```
 
+GitHub runs `issue_comment` workflows from the default branch's copy of the workflow, so merge the trigger to the
+default branch before `/mabl` works on any pull request.
+
 - A comment that is exactly `/mabl` sends the pull request's current head again. The workflow's `trigger-word`
   input changes the word.
 - To ask for something, write `/mabl` and then your request in your own words, on the comment's first line, up to
@@ -286,8 +289,9 @@ on:
   it. `duplicate` means mabl already had a request for that head at that moment, so the text wasn't applied
   again, and a request over 2,000 characters fails the step and sends nothing.
 - Only the first line is read, and text on later lines is not sent. A comment that doesn't start with `/mabl`
-  and a space, or isn't exactly `/mabl`, is skipped without a reply: that includes `/mabl` mid-sentence, on a
-  later line, or alone on the first line with more lines under it.
+  and a space, or isn't exactly `/mabl`, is skipped without a reply: that includes `/mabl` mid-sentence or on a
+  later line. `/mabl` alone on the first line with more lines under it is skipped by the reusable workflow's job
+  `if:`, which reads the whole comment, but sent by the action when you call it yourself.
 - Any other comment is skipped. GitHub still lists a skipped run for every comment on an issue or pull request,
   which is why the trigger isn't in the quickstart.
 - Comments are taken only from owners, members and collaborators who have write access.
