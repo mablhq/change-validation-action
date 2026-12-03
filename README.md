@@ -73,7 +73,7 @@ of them.
    [examples/merge-queue-placeholder.yml](examples/merge-queue-placeholder.yml) too.
 
 For a stage that runs after a merge deploys, such as to a shared staging environment, see
-[the deployed commit example](examples/revision-after-deploy.yml). To check the policy file on the pull
+[the deployed commit example](examples/deployed-commit.yml). To check the policy file on the pull
 requests that change it, see [examples/policy-check.yml](examples/policy-check.yml).
 
 ## The policy file
