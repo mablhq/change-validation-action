@@ -26,8 +26,7 @@ of them.
 
 ## Before you start
 
-- A mabl workspace whose account has both test impact analysis and generative AI features. Without either, mabl
-  answers `feature_disabled` and nothing is validated.
+- A mabl workspace with generative AI features.
 - A mabl API key of the **Command Line Interface** or **Editor** type, stored as an encrypted secret, for example
   `MABL_API_KEY`. See [managing API keys](https://help.mabl.com/hc/en-us/articles/17776006239764). Make a key for this
   workflow, not a personal one. To have mabl merge mabl branches, it must be a Command Line Interface key.
