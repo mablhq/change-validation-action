@@ -1,5 +1,5 @@
 name: mabl change validation
-description: Ask mabl to validate a stage of your repository's policy for a pull request or a deployed commit, and optionally wait for the stage's status
+description: Ask mabl to validate a policy stage for a pull request or deployed commit, and optionally wait for its status
 author: mabl
 branding:
   icon: check-circle

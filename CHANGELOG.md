@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.5
+
+- The action's description is shorter, to fit GitHub Marketplace's 125-character limit. No change in behavior.
+
 ## 1.1.4
 
 - The action's messages, input descriptions and docs say "deployed commit" where they said "revision". The policy's
