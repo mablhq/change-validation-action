@@ -60,7 +60,7 @@ describe('reading the file at a commit', () => {
       Authorization: 'Bearer ghs_test',
       Accept: 'application/vnd.github.raw',
       'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'mabl-change-validation-action',
+      'User-Agent': USER_AGENT,
     });
     assert.ok(calls[0].signal instanceof AbortSignal, 'a time limit');
     assert.equal(calls[0].signal.aborted, false);

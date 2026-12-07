@@ -5,7 +5,7 @@
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 
-import {DEFAULT_API_URL, apiUrlOf, mablHeaders, oneLine} from './lib/mabl-api.mjs';
+import {DEFAULT_API_URL, USER_AGENT, apiUrlOf, mablHeaders, oneLine} from './lib/mabl-api.mjs';
 import {buildDescription, globToRegExp, groupByArea} from './lib/describe.mjs';
 import {POLICY_FILE, escapeInvisible, readPolicyAt} from './lib/policy-read.mjs';
 import {awaitStage, endWithErrorStatus} from './await-status.mjs';
@@ -74,7 +74,7 @@ function githubGet({githubApiUrl, path, token, fetchImpl}) {
       Authorization: `Bearer ${String(token).trim()}`,
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'mabl-change-validation-action',
+      'User-Agent': USER_AGENT,
     },
     signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
   });
@@ -163,7 +163,7 @@ async function githubGraphql({graphqlUrl, query, variables, token, fetchImpl, wh
     headers: {
       Authorization: `Bearer ${String(token).trim()}`,
       'Content-Type': 'application/json',
-      'User-Agent': 'mabl-change-validation-action',
+      'User-Agent': USER_AGENT,
     },
     body: JSON.stringify({query, variables}),
     signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),

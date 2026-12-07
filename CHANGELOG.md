@@ -2,8 +2,8 @@
 
 ## 1.1.6
 
-- Calls to mabl's api send a `User-Agent` of `mabl-change-validation-action/<version>`, the action's version from
-  `package.json`. No change in behavior.
+- Calls to mabl's api and GitHub's api send a `User-Agent` of `mabl-change-validation-action/<version>`, the action's
+  version from `package.json`. No change in behavior.
 
 ## 1.1.5
 
