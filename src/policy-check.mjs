@@ -8,7 +8,7 @@
 import {createHash} from 'node:crypto';
 import {appendFileSync} from 'node:fs';
 
-import {DEFAULT_API_URL, basicAuthorization, oneLine} from './lib/mabl-api.mjs';
+import {DEFAULT_API_URL, mablHeaders, oneLine} from './lib/mabl-api.mjs';
 import {POLICY_FILE, escapeInvisible, readPolicyAt} from './lib/policy-read.mjs';
 import {MAX_ANNOTATION_CHARS} from './lib/shared.mjs';
 import {annotation, shorten, writeOutputs} from './lib/workflow-commands.mjs';
@@ -221,7 +221,7 @@ export async function resolveWithApi(text, {apiKey, apiUrl = DEFAULT_API_URL, fe
   try {
     response = await fetchImpl(`${apiUrl}${RESOLVE_PATH}`, {
       method: 'POST',
-      headers: {authorization: basicAuthorization(apiKey), 'content-type': 'application/json', accept: 'application/json'},
+      headers: mablHeaders(apiKey),
       body: JSON.stringify({yaml: text}),
       redirect: 'error',
       signal: AbortSignal.timeout(RESOLVE_TIMEOUT_MS),

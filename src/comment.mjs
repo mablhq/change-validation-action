@@ -5,7 +5,7 @@
 import {readFileSync} from 'node:fs';
 
 import {escapeInvisible} from './lib/policy-read.mjs';
-import {apiUrlOf, basicAuthorization} from './lib/mabl-api.mjs';
+import {apiUrlOf, mablHeaders} from './lib/mabl-api.mjs';
 import {COMMIT_SHA, MAX_ANNOTATION_CHARS, MINUTE_MS, TAKEN, TITLE, isObject, redactor, repositoryIdOf} from './lib/shared.mjs';
 import {annotation, shorten} from './lib/workflow-commands.mjs';
 
@@ -123,7 +123,7 @@ async function readReport({apiUrl, apiKey, request, fetchImpl}) {
   try {
     const response = await fetchImpl(`${apiUrl}${REPORT_PATH}`, {
       method: 'POST',
-      headers: {authorization: basicAuthorization(apiKey), 'content-type': 'application/json', accept: 'application/json'},
+      headers: mablHeaders(apiKey),
       body: JSON.stringify(request),
       redirect: 'error',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),

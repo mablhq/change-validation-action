@@ -4,7 +4,7 @@
 import {readFileSync} from 'node:fs';
 
 import {escapeInvisible} from './lib/policy-read.mjs';
-import {basicAuthorization, oneLine} from './lib/mabl-api.mjs';
+import {mablHeaders, oneLine} from './lib/mabl-api.mjs';
 import {commentCommand} from './command.mjs';
 import {COMMIT_SHA, MAX_ANNOTATION_CHARS, MINUTE_MS, TITLE, isObject, redactor} from './lib/shared.mjs';
 import {annotation, shorten} from './lib/workflow-commands.mjs';
@@ -99,7 +99,7 @@ async function readStatus({apiUrl, apiKey, request, fetchImpl, signal}) {
   try {
     const response = await fetchImpl(`${apiUrl}${STATUS_PATH}`, {
       method: 'POST',
-      headers: {authorization: basicAuthorization(apiKey), 'content-type': 'application/json', accept: 'application/json'},
+      headers: mablHeaders(apiKey),
       body: JSON.stringify(request),
       redirect: 'error',
       signal,

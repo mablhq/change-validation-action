@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdtempSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {describe, it} from 'node:test';
@@ -10,6 +10,7 @@ import {DEFAULT_API_URL, apiUrlOf} from '../src/lib/mabl-api.mjs';
 
 const GITHUB_API = 'https://api.github.example.test';
 const MABL = DEFAULT_API_URL;
+const USER_AGENT = `mabl-change-validation-action/${JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version}`;
 const HEAD = 'a'.repeat(40);
 const BASE = 'b'.repeat(40);
 const STALE_HEAD = 'c'.repeat(40);
@@ -186,6 +187,7 @@ describe('a pull_request event', () => {
     assert.equal(call.method, 'POST');
     assert.equal(call.url.href, `${MABL}${EVENTS_PATH}`);
     assert.equal(call.headers.authorization, `Basic ${Buffer.from(`${API_KEY}:`).toString('base64')}`);
+    assert.equal(call.headers['user-agent'], USER_AGENT);
     assert.deepEqual(JSON.parse(call.body), {
       workspace_id: 'ws-w',
       reference: {type: 'pull_request', id: 'github.com/org/repo#7', url: 'https://github.com/Org/Repo/pull/7'},
@@ -704,6 +706,7 @@ describe('the built change description', () => {
     const [resolve] = stubbed.resolveCalls();
     assert.equal(resolve.url.href, `${MABL}${RESOLVE_PATH}`);
     assert.equal(resolve.headers.authorization, `Basic ${Buffer.from(`${API_KEY}:`).toString('base64')}`);
+    assert.equal(resolve.headers['user-agent'], USER_AGENT);
     assert.deepEqual(JSON.parse(resolve.body), {yaml: POLICY});
     const description = stubbed.sent()[0].change_description;
     assert.equal(description, BUILT);

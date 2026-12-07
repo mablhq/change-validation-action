@@ -14,6 +14,7 @@ import {POLICY_INPUTS, policyEnvFromInputs} from '../policy/main.mjs';
 import {POLICY_FILE, readPolicyAt} from '../src/lib/policy-read.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const USER_AGENT = `mabl-change-validation-action/${JSON.parse(read('../package.json')).version}`;
 // How a message or the summary writes a character that wouldn't show: \u and four hex digits.
 const u = (code) => `\\u${code.toString(16).padStart(4, '0')}`;
 // What none of the action's text may hold raw.
@@ -508,6 +509,7 @@ describe('resolving with the mabl api', () => {
       assert.equal(init.method, 'POST');
       assert.equal(init.redirect, 'error');
       assert.equal(init.headers.authorization, `Basic ${Buffer.from('mabl-key:').toString('base64')}`);
+      assert.equal(init.headers['user-agent'], USER_AGENT);
       assert.deepEqual(JSON.parse(init.body), {yaml: '# the file\n'});
     });
   }

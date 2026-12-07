@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdtempSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {describe, it} from 'node:test';
@@ -12,6 +12,7 @@ import {EVENTS_PATH, RESOLVE_PATH, run} from '../src/stage-request.mjs';
 const GITHUB_API = 'https://api.github.example.test';
 const GRAPHQL = `${GITHUB_API}/graphql`;
 const MABL = DEFAULT_API_URL;
+const USER_AGENT = `mabl-change-validation-action/${JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version}`;
 const API_KEY = 'mabl-key-secret';
 const GH_TOKEN = 'ghs_token_secret';
 const HEAD = 'a'.repeat(40);
@@ -885,6 +886,7 @@ describe('secrets', () => {
     for (const call of stubbed.calls) {
       const sent = JSON.stringify([call.headers, call.body]);
       assert.equal(sent.includes(basicAuthorization(API_KEY)), call.url.startsWith(MABL), call.url);
+      assert.equal(call.headers['user-agent'] === USER_AGENT, call.url.startsWith(MABL), call.url);
       assert.ok(!sent.includes(API_KEY), call.url);
       assert.equal(sent.includes(GH_TOKEN), call.url === GRAPHQL, call.url);
     }

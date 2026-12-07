@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdtempSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {describe, it} from 'node:test';
@@ -22,6 +22,7 @@ import {
 
 const GITHUB_API = 'https://api.github.example.test';
 const MABL = DEFAULT_API_URL;
+const USER_AGENT = `mabl-change-validation-action/${JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version}`;
 const API_KEY = 'mabl-key-secret';
 const HEAD = 'a'.repeat(40);
 const BASE = 'b'.repeat(40);
@@ -392,6 +393,7 @@ describe('await mode on a merge queue entry', () => {
     const reads = stubbed.reads();
     assert.equal(reads.length, 4);
     assert.equal(reads[0].headers.authorization, `Basic ${Buffer.from(`${API_KEY}:`).toString('base64')}`);
+    assert.ok(reads.every((read) => read.headers['user-agent'] === USER_AGENT));
     assert.deepEqual(JSON.parse(reads[0].body), {
       workspace_id: 'ws-w',
       reference: {type: 'pull_request', id: 'github.com/org/repo#7'},
