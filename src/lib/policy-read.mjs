@@ -1,5 +1,7 @@
 // Reads a repository's policy file at a commit through the GitHub contents API.
 
+import {USER_AGENT} from './mabl-api.mjs';
+
 export const POLICY_FILE = '.mabl/policy.yaml';
 // The largest file readPolicyAt reads.
 const MAX_POLICY_BYTES = 64 * 1024;
@@ -97,7 +99,7 @@ export async function readPolicyAt({
         Authorization: authorization,
         Accept: accept,
         'X-GitHub-Api-Version': '2022-11-28',
-        'User-Agent': 'mabl-change-validation-action',
+        'User-Agent': USER_AGENT,
       },
       signal: AbortSignal.timeout(timeoutMs),
     });

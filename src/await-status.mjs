@@ -4,7 +4,7 @@
 import {readFileSync} from 'node:fs';
 
 import {escapeInvisible} from './lib/policy-read.mjs';
-import {basicAuthorization, oneLine} from './lib/mabl-api.mjs';
+import {USER_AGENT, mablHeaders, oneLine} from './lib/mabl-api.mjs';
 import {commentCommand} from './command.mjs';
 import {COMMIT_SHA, MAX_ANNOTATION_CHARS, MINUTE_MS, TITLE, isObject, redactor} from './lib/shared.mjs';
 import {annotation, shorten} from './lib/workflow-commands.mjs';
@@ -99,7 +99,7 @@ async function readStatus({apiUrl, apiKey, request, fetchImpl, signal}) {
   try {
     const response = await fetchImpl(`${apiUrl}${STATUS_PATH}`, {
       method: 'POST',
-      headers: {authorization: basicAuthorization(apiKey), 'content-type': 'application/json', accept: 'application/json'},
+      headers: mablHeaders(apiKey),
       body: JSON.stringify(request),
       redirect: 'error',
       signal,
@@ -130,7 +130,7 @@ async function postStatus({github, sha, state, context, description, targetUrl, 
         Authorization: `Bearer ${String(github.token).trim()}`,
         Accept: 'application/vnd.github+json',
         'X-GitHub-Api-Version': '2022-11-28',
-        'User-Agent': 'mabl-change-validation-action',
+        'User-Agent': USER_AGENT,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({state, context, description, ...(targetUrl ? {target_url: targetUrl} : {})}),

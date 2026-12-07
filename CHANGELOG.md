@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.6
+
+- Calls to mabl's api and GitHub's api send a `User-Agent` of `mabl-change-validation-action/<version>`, the action's
+  version from `package.json`. No change in behavior.
+
 ## 1.1.5
 
 - The action's description is shorter, to fit GitHub Marketplace's 125-character limit. No change in behavior.
