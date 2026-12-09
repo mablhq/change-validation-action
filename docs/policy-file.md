@@ -270,6 +270,10 @@ AWS Amplify, the Azure Static Web Apps action and Firebase Hosting's GitHub Acti
 commit statuses, checks, pull request comments or their action's outputs. For those, take the URL from where your
 host reports it and pass it with `target-url`.
 
+On Vercel, set `github_environment`: Vercel doesn't mark its production deployments as production on GitHub, so
+the environment is what keeps them out. A repository with more than one Vercel project gets an environment per
+project, such as `Preview – web`; use that name.
+
 - mabl runs the tests for a stage at the first URL it gets for a head. A request for the same head with another URL
   gets that first run back.
 - A stage request with no preview URL is refused with `no_preview_url`, and one whose URL doesn't match the pattern
