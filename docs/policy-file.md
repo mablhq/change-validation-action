@@ -9,7 +9,8 @@ mabl checks the file, not this action. The same file works from any CI system, a
 
 - **Start from an example:** [the example policies](../README.md#the-policy-file).
 - **Choose what runs:** [Suites](#suites), [Impacted test rules](#impacted-test-rules), [Checks](#checks).
-- **Choose where it runs:** [Applications](#applications), [Targets](#targets), [Stages](#stages).
+- **Choose where it runs:** [Applications](#applications), [Targets](#targets), [Preview URLs](#preview-urls),
+  [Stages](#stages).
 - **Let a change through:** [Waivers](#waivers).
 - **Keep tests on mabl branches:** [mabl branches](#mabl-branches),
   [Merge mabl branches when a pull request merges](#merge-mabl-branches-when-a-pull-request-merges).
@@ -178,14 +179,19 @@ trigger_paths:
 ## Targets
 
 A `target` can be set on an application and on any of its stages. A stage's `target` replaces the application's one
-field at a time.
+field at a time, except that `url` and `url_pattern` count as one field: a stage that names either replaces both,
+together with `github_environment` and `github_app`.
 
 | Key | Type | Description |
 |---|---|---|
-| `url` | URL | The address tests run against. Without one, tests run at the environment's own URL, such as a shared QA or staging environment. |
+| `url` | URL | The address tests run against. Without one, tests run at the environment's own URL, such as a shared QA or staging environment. Can't be given with `url_pattern`. |
+| `url_pattern` | Host pattern | In place of `url`: the hosts a pull request's preview may be on, such as `https://*.preview.example.com`. Tests run at the preview URL the stage request sends, which must match. See [Preview URLs](#preview-urls). |
+| `github_environment` | Text | With `url_pattern`: the GitHub deployment environment, such as `Preview`, whose deployments may supply the preview URL. |
+| `github_app` | Text | With `url_pattern`: the GitHub App, by its slug, such as `vercel`, whose deployments may supply the preview URL. Required when the pattern's `*.` sits directly on a shared host's suffix, such as `https://*.vercel.app`. |
 | `api_url` | URL | The address API tests run against. Without one, API tests run at the environment's own API URL. It applies to every plan the stage runs. |
 | `environment` | ID | The mabl environment the tests run in. A stage that runs any test must have one, and the application must have a URL in that environment. |
 | `credentials` | ID | The mabl credentials tests log in with, unless `logins_from` gives a test its plan's credentials. |
+| `http_settings_from` | ID | A mabl plan whose custom HTTP headers and HTTP basic auth the stage's runs send, in place of each suite plan's own. |
 
 A `url` or `api_url` must:
 
@@ -193,10 +199,89 @@ A `url` or `api_url` must:
 - Use only printable ASCII characters, with no spaces and none of these characters: `` ` `` `<` `>` `(` `)` `[`
   `]` `|` `\`. Percent-encode them instead.
 - Carry no user name or password. Logins belong in `credentials`.
-- Use `{sha7}` as its only placeholder. mabl replaces it with the first seven characters of the commit being
-  tested, such as `https://pr-{sha7}.preview.example.com` for a preview deployment per commit.
+- Use `{sha7}` and `{pr}` as its only placeholders. mabl replaces `{sha7}` with the first seven characters of the
+  commit being tested, such as `https://pr-{sha7}.preview.example.com` for a preview deployment per commit, and
+  `{pr}` with the pull request's number.
+
+`{pr}` has rules of its own, because anyone can guess the next pull request's number:
+
+- Only a stage with `scope: pull_request` takes it. A `scope: revision` stage has no pull request, so if the
+  application's `url` or `api_url` uses `{pr}`, give the stage its own.
+- Put it in the path, or in a name below a domain you own, such as `https://pr-{pr}.preview.example.com`. A name
+  anyone can register on a shared host, such as `https://myapp-pr-{pr}.onrender.com`, is refused: someone could
+  claim it before your pull request opens. Azure Static Web Apps is the one exception, because Azure picks its site
+  names: `{pr}` can go in the first label, as in `https://myapp-{pr}.eastus2.azurestaticapps.net`.
+- Keep it out of the port and out of an IP address.
+- A merge queue entry is refused with `pr_on_merge_queue`, because its commit isn't the pull request's head. Use
+  `{sha7}` for a merge queue stage.
+- A `{pr}` URL follows pushes, so a push while tests run can move them onto a newer commit. A `{sha7}` URL names one
+  commit.
+
+A `url_pattern` must:
+
+- Be `https://` and a host, with an optional leading `*.`. No port, no path and no other wildcard.
+- Keep at least two labels after `*.`, so `https://*.com` is refused. `*.` matches one or more labels:
+  `https://*.preview.example.com` matches `https://pr-12.preview.example.com` and
+  `https://a.b.preview.example.com`, but not `https://preview.example.com`.
+- Give `github_app` when `*.` sits directly on a shared host's suffix, such as `https://*.vercel.app`, since the
+  pattern alone matches every site on that host.
+- Be the only `url_pattern` at its stage, across all the applications. A stage request carries one preview URL, so
+  give the stage's other applications a `url`.
+
+`github_environment` and `github_app` go only with `url_pattern`, and each is up to 255 characters, with no space at
+either end.
+
+Use `http_settings_from` for a value that must stay out of the repository, such as the header a preview host needs
+to let tests through. On Vercel, that's `x-vercel-protection-bypass`. Add the header to a plan in mabl, then name
+that plan's ID here. The plan must be in the same workspace. What it leaves unset, each suite plan keeps. mabl
+reads the plan when it starts the stage's runs, so a change to the plan applies to the next run. The plan doesn't
+need to run or carry any of the stage's labels.
 
 `mabl policy resolve` doesn't check that a stage has an environment, but mabl refuses to run a stage without one.
+
+### Preview URLs
+
+When each pull request gets its own preview deployment, the stage's target points at it. Which setting to use
+depends on how your host names previews.
+
+**Your host names previews by commit or by pull request number.** Use `url` with `{sha7}` or `{pr}`. For example,
+AWS Amplify names a pull request's preview `https://pr-{pr}.[app-id].amplifyapp.com`, and Azure Static Web Apps
+`https://[name]-{pr}.[region].azurestaticapps.net`.
+
+**Your host puts a hash or its own slug in the URL.** Use `url_pattern` for the hosts a preview may be on, and send
+the preview's actual URL with each stage request:
+
+- The mabl GitHub App reads the URL from the GitHub deployment for the pull request's head commit. Set
+  `github_environment` and `github_app` to say which deployments count.
+- A workflow that calls this action passes the URL with the `target-url` input, together with `expected-head-sha`,
+  the commit the preview was deployed from. See [examples/pull-request-preview-url.yml](../examples/pull-request-preview-url.yml).
+
+```yaml
+target:
+  environment: '[environment-id]'
+  url_pattern: 'https://*.vercel.app'
+  github_app: vercel
+  github_environment: Preview
+  http_settings_from: '[plan-id]'   # the plan with the bypass header
+```
+
+Vercel, Render service previews and Heroku review apps post a GitHub deployment with the preview's URL. Netlify,
+AWS Amplify, the Azure Static Web Apps action and Firebase Hosting's GitHub Action don't: they report previews in
+commit statuses, checks, pull request comments or their action's outputs. For those, take the URL from where your
+host reports it and pass it with `target-url`.
+
+- mabl runs the tests for a stage at the first URL it gets for a head. A request for the same head with another URL
+  gets that first run back.
+- A stage request with no preview URL is refused with `no_preview_url`, and one whose URL doesn't match the pattern
+  with `preview_url_disagrees`.
+- A merge queue entry is refused with `url_pattern_on_merge_queue`, because the pull request's deployment isn't the
+  queue commit's. Give a merge queue stage a `url`.
+- The preview URL must be one `https://` URL on the default port, with no user name or password.
+- With `target-url`, mabl checks the URL against `url_pattern` only: `github_environment` and `github_app` are for
+  the mabl GitHub App. A `pull_request` workflow runs as the pull request's branch has it, so anyone who can push a
+  branch can change the URL it sends, within the pattern. On a shared host's suffix, such as `https://*.vercel.app`,
+  that's any site on the host, and the stage's tests, logins and `http_settings_from` headers go to it. Prefer a
+  pattern below a domain you own when your workflow sends the URL.
 
 ## Stages
 
@@ -404,7 +489,7 @@ To run the same check on every pull request that changes the file, and see which
 | Value | Rule | Used for |
 |---|---|---|
 | Name | A letter or digit, then letters, digits, `-`, and `_`, up to 64 characters | Suite names, application names, stage names |
-| ID | Letters, digits, `-`, and `_`, 1 to 64 characters | `mabl_application`, `environment`, `credentials` |
+| ID | Letters, digits, `-`, and `_`, 1 to 64 characters | `mabl_application`, `environment`, `credentials`, `http_settings_from` |
 | Label | 1 to 100 characters, with no space at either end and no line break, tab, or other hidden character. Plan and test labels are matched regardless of case. A waiver label must match the pull request's label exactly, including case. | Plan labels, test labels, waiver labels |
 
 Inside one list of test labels, each label can appear only once.

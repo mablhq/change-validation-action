@@ -77,6 +77,10 @@ with `principal_gone` until the change is reset.
 - If your client checks something about the head before it sends, such as a deployed preview, compare the head
   you fetch at sending with the one you checked, and send nothing when they differ. The action's
   `expected-head-sha` input does this.
+- `event.preview_url` is the URL of the head's preview deployment, for a stage whose policy target gives
+  `url_pattern`: one `https://` URL on the default port, with no user name or password, up to 2,048 characters.
+  Send it only with the head it was deployed from. mabl runs a stage at the first URL it gets for a head, and keeps
+  it for later requests for that head. The action's `target-url` input sends it.
 
 ## A request from a comment
 
