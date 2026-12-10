@@ -329,10 +329,8 @@ An empty value turns the check off, and some expressions are empty on some event
 itself, for example with the same API call its own check makes. Set `require-expected-head: true` to make an empty
 value fail the run, sending nothing, instead of sending unchecked.
 
-To send the preview's URL as well, for a stage whose policy target gives `url_pattern`, pass it as `target-url`. It
-needs `expected-head-sha`, since mabl keeps the first URL it gets for a head, and it applies where
-`expected-head-sha` does: on any other event the action ignores it with a warning. See
-[Preview URLs](docs/policy-file.md#preview-urls) and [examples/pull-request-preview-url.yml](examples/pull-request-preview-url.yml).
+To send the preview URL for a stage whose policy target gives `url_pattern`, pass it as `target-url` with
+`expected-head-sha`. See [Preview URLs](docs/policy-file.md#preview-urls) and [examples/pull-request-preview-url.yml](examples/pull-request-preview-url.yml).
 
 ## Good to know
 

@@ -1,6 +1,6 @@
 # .github/workflows/mabl-pull-request-preview.yml
-# Deploys each pull request's head to a preview, then asks mabl to validate the pull_request stage at the
-# preview's URL. Give that stage's target a url_pattern the URL matches; see "Preview URLs" in
+# Deploys each pull request's head to a preview, then asks mabl to validate the `pull_request` stage at the
+# preview URL. Give that stage's target a `url_pattern` the URL matches; see "Preview URLs" in
 # docs/policy-file.md. expected-head-sha is the commit the preview was deployed from: if a push lands first,
 # nothing is sent, and the push's own run sends the new head.
 name: mabl pull request preview
@@ -11,6 +11,8 @@ on:
 jobs:
   deploy-preview:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       url: ${{ steps.deploy.outputs.url }}
     steps:
@@ -18,7 +20,7 @@ jobs:
         env:
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          echo "Deploy ${SHA} to its preview here, then write the preview's URL"
+          echo "Deploy ${SHA} to its preview here, then write the preview URL"
           echo "url=https://your-preview-url.example.com" >> "$GITHUB_OUTPUT"
 
   mabl:

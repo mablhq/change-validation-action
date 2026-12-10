@@ -1097,7 +1097,8 @@ export async function run({
   const targetUrlInput = String(env.CHANGE_VALIDATION_TARGET_URL ?? '').trim();
   if (targetUrlInput !== '' && !isPreviewUrl(targetUrlInput)) {
     return inputError(
-      `target-url has to be one https URL on the default port, with no user or password, up to ${MAX_PREVIEW_URL_CHARS.toLocaleString('en-US')} characters, got ${quoted(targetUrlInput)}`,
+      // Never echo the value: it may carry a login or a token in its query.
+      `target-url has to be one https URL on the default port, with no user name or password, up to ${MAX_PREVIEW_URL_CHARS.toLocaleString('en-US')} characters`,
     );
   }
   if (sendInput === 'false') {

@@ -2014,19 +2014,34 @@ describe('target-url', () => {
     });
   }
 
-  it("is ignored, with a warning, on a merge queue entry, a merged pull request and with send: 'false'", async () => {
+  it('never prints a rejected value, which may hold a login or token', async () => {
+    for (const value of ['https://preview-user:preview-password@preview.example.test', 'http://preview.example.test/?token=abc123secret']) {
+      for (const awaited of [{}, {CHANGE_VALIDATION_AWAIT: 'true'}]) {
+        const stubbed = stub();
+        const {lines} = await runWith('pull_request', prEvent('opened'), stubbed, {...awaited, CHANGE_VALIDATION_EXPECTED_HEAD_SHA: HEAD, CHANGE_VALIDATION_TARGET_URL: value});
+        const out = lines.join('\n') + JSON.stringify(stubbed.calls);
+        assert.ok(!/preview-password|abc123secret|preview-user/.test(out));
+      }
+    }
+  });
+
+  it('is ignored, with a warning, on a merge queue entry', async () => {
     const queued = stub({commits: QUEUE_COMMITS});
     const entry = await runWith('merge_group', mergeGroup(), queued, {CHANGE_VALIDATION_STAGE: 'merge_queue', CHANGE_VALIDATION_TARGET_URL: PREVIEW});
     assert.equal(entry.outputs.outcome, 'accepted');
     assert.ok(!('preview_url' in queued.sent()[0].event));
     assert.ok(warningsOf(entry.lines).some((line) => line.includes('target-url is ignored on a merge queue entry')));
+  });
 
+  it('is ignored, with a warning, on a merged pull request', async () => {
     const merged = stub({mabl: [json(200, {session_id: 's1-as', created: false, event: 'accepted', agent: 'working'})]});
     const told = await runWith('pull_request', closedEvent(), merged, {CHANGE_VALIDATION_STAGE: '', CHANGE_VALIDATION_TARGET_URL: PREVIEW});
     assert.equal(told.outputs.outcome, 'accepted');
     assert.ok(!('preview_url' in merged.sent()[0].event));
     assert.ok(warningsOf(told.lines).some((line) => line.includes('target-url is ignored on a merged pull request')));
+  });
 
+  it("is ignored, with a warning, with send: 'false'", async () => {
     const commentOnly = stub();
     const kept = await runWith('pull_request', prEvent('synchronize', {pull_request: pullRequest()}), commentOnly, {
       CHANGE_VALIDATION_SEND: 'false',

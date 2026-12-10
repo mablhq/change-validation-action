@@ -233,7 +233,7 @@ either end.
 
 Use `http_settings_from` for a value that must stay out of the repository, such as the header a preview host needs
 to let tests through. On Vercel, that's `x-vercel-protection-bypass`. Add the header to a plan in mabl, then name
-that plan's ID here. The plan must be in the same workspace. What it leaves unset, each suite plan keeps. mabl
+that plan's ID here. The plan must be in the same workspace. mabl
 reads the plan when it starts the stage's runs, so a change to the plan applies to the next run. The plan doesn't
 need to run or carry any of the stage's labels.
 
@@ -249,7 +249,7 @@ AWS Amplify names a pull request's preview `https://pr-{pr}.[app-id].amplifyapp.
 `https://[name]-{pr}.[region].azurestaticapps.net`.
 
 **Your host puts a hash or its own slug in the URL.** Use `url_pattern` for the hosts a preview may be on, and send
-the preview's actual URL with each stage request:
+the actual preview URL with each stage request:
 
 - The mabl GitHub App reads the URL from the GitHub deployment for the pull request's head commit. Set
   `github_environment` and `github_app` to say which deployments count.
@@ -265,7 +265,7 @@ target:
   http_settings_from: '[plan-id]'   # the plan with the bypass header
 ```
 
-Vercel, Render service previews and Heroku review apps post a GitHub deployment with the preview's URL. Netlify,
+Vercel, Render service previews and Heroku review apps post a GitHub deployment with the preview URL. Netlify,
 AWS Amplify, the Azure Static Web Apps action and Firebase Hosting's GitHub Action don't: they report previews in
 commit statuses, checks, pull request comments or their action's outputs. For those, take the URL from where your
 host reports it and pass it with `target-url`.
@@ -275,17 +275,17 @@ the environment is what keeps them out. A repository with more than one Vercel p
 project, such as `Preview – web`; use that name.
 
 - mabl runs the tests for a stage at the first URL it gets for a head. A request for the same head with another URL
-  gets that first run back.
+  gets that first run back, unless it is a comment asking to run the stage again, which runs at the URL it sends.
 - A stage request with no preview URL is refused with `no_preview_url`, and one whose URL doesn't match the pattern
   with `preview_url_disagrees`.
 - A merge queue entry is refused with `url_pattern_on_merge_queue`, because the pull request's deployment isn't the
   queue commit's. Give a merge queue stage a `url`.
-- The preview URL must be one `https://` URL on the default port, with no user name or password.
 - With `target-url`, mabl checks the URL against `url_pattern` only: `github_environment` and `github_app` are for
   the mabl GitHub App. A `pull_request` workflow runs as the pull request's branch has it, so anyone who can push a
   branch can change the URL it sends, within the pattern. On a shared host's suffix, such as `https://*.vercel.app`,
   that's any site on the host, and the stage's tests, logins and `http_settings_from` headers go to it. Prefer a
-  pattern below a domain you own when your workflow sends the URL.
+  pattern below a domain you own when your workflow sends the URL. On a shared host, use the mabl GitHub App
+  instead, which takes the URL only from deployments that `github_environment` and `github_app` match.
 
 ## Stages
 

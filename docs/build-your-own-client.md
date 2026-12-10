@@ -80,7 +80,7 @@ with `principal_gone` until the change is reset.
 - `event.preview_url` is the URL of the head's preview deployment, for a stage whose policy target gives
   `url_pattern`: one `https://` URL on the default port, with no user name or password, up to 2,048 characters.
   Send it only with the head it was deployed from. mabl runs a stage at the first URL it gets for a head, and keeps
-  it for later requests for that head. The action's `target-url` input sends it.
+  it for later requests for that head, except a comment's rerun, which runs the stage again at the URL it sends. The action's `target-url` input sends it.
 
 ## A request from a comment
 
