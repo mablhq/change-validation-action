@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- A new input, `target-url`, sends the URL of a pull request head's preview deployment with the stage request, as
+- A new input, `preview-url`, sends the URL of a pull request head's preview deployment with the stage request, as
   `event.preview_url`. A stage whose policy target gives `url_pattern` runs its tests there when the URL matches
   the pattern; other targets keep their own `url`. It applies to a pull request's stage request and a comment's,
   and needs `expected-head-sha`, since mabl keeps the first URL it gets for a head. A value that isn't one `https://`

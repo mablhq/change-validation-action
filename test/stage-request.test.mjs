@@ -1941,9 +1941,9 @@ describe('require-expected-head', () => {
   });
 });
 
-describe('target-url', () => {
+describe('preview-url', () => {
   const PREVIEW = 'https://shop-git-feature-thing-acme.vercel.app/';
-  const AT_HEAD = {CHANGE_VALIDATION_TARGET_URL: ` ${PREVIEW} `, CHANGE_VALIDATION_EXPECTED_HEAD_SHA: HEAD};
+  const AT_HEAD = {CHANGE_VALIDATION_PREVIEW_URL: ` ${PREVIEW} `, CHANGE_VALIDATION_EXPECTED_HEAD_SHA: HEAD};
 
   it("sends it as event.preview_url on a pull request's stage request and a comment's", async () => {
     for (const [eventName, payload, env] of [
@@ -1961,14 +1961,14 @@ describe('target-url', () => {
 
   it('takes the default port written out, and sends the URL as given', async () => {
     const stubbed = stub();
-    await runWith('pull_request', prEvent('opened'), stubbed, {...AT_HEAD, CHANGE_VALIDATION_TARGET_URL: 'https://Preview.example.test:443/app?x=1'});
+    await runWith('pull_request', prEvent('opened'), stubbed, {...AT_HEAD, CHANGE_VALIDATION_PREVIEW_URL: 'https://Preview.example.test:443/app?x=1'});
 
     assert.equal(stubbed.sent()[0].event.preview_url, 'https://Preview.example.test:443/app?x=1');
   });
 
   it('sends no preview_url when empty', async () => {
     const stubbed = stub();
-    await runWith('pull_request', prEvent('opened'), stubbed, {CHANGE_VALIDATION_TARGET_URL: '  '});
+    await runWith('pull_request', prEvent('opened'), stubbed, {CHANGE_VALIDATION_PREVIEW_URL: '  '});
 
     assert.ok(!('preview_url' in stubbed.sent()[0].event));
   });
@@ -1979,12 +1979,12 @@ describe('target-url', () => {
   ]) {
     it(`fails, calling nothing, on ${label} without expected-head-sha`, async () => {
       const stubbed = stub();
-      const {exitCode, outputs, lines} = await runWith(eventName, payload, stubbed, {...env, CHANGE_VALIDATION_TARGET_URL: PREVIEW});
+      const {exitCode, outputs, lines} = await runWith(eventName, payload, stubbed, {...env, CHANGE_VALIDATION_PREVIEW_URL: PREVIEW});
 
       assert.equal(exitCode, 1);
       assert.equal(outputs.outcome, 'failed');
       assert.equal(stubbed.calls.length, 0);
-      assert.match(lines.join('\n'), /target-url needs expected-head-sha/);
+      assert.match(lines.join('\n'), /preview-url needs expected-head-sha/);
     });
   }
 
@@ -2004,12 +2004,12 @@ describe('target-url', () => {
         ['merge_group', mergeGroup(), {CHANGE_VALIDATION_STAGE: 'merge_queue'}],
       ]) {
         const stubbed = stub({commits: QUEUE_COMMITS});
-        const {exitCode, outputs, lines} = await runWith(eventName, payload, stubbed, {...env, CHANGE_VALIDATION_TARGET_URL: value});
+        const {exitCode, outputs, lines} = await runWith(eventName, payload, stubbed, {...env, CHANGE_VALIDATION_PREVIEW_URL: value});
 
         assert.equal(exitCode, 1, eventName);
         assert.equal(outputs.outcome, 'failed');
         assert.equal(stubbed.calls.length, 0);
-        assert.match(lines.join('\n'), /target-url has to be one https URL on the default port/);
+        assert.match(lines.join('\n'), /preview-url has to be one https URL on the default port/);
       }
     });
   }
@@ -2018,7 +2018,7 @@ describe('target-url', () => {
     for (const value of ['https://preview-user:preview-password@preview.example.test', 'http://preview.example.test/?token=abc123secret']) {
       for (const awaited of [{}, {CHANGE_VALIDATION_AWAIT: 'true'}]) {
         const stubbed = stub();
-        const {lines} = await runWith('pull_request', prEvent('opened'), stubbed, {...awaited, CHANGE_VALIDATION_EXPECTED_HEAD_SHA: HEAD, CHANGE_VALIDATION_TARGET_URL: value});
+        const {lines} = await runWith('pull_request', prEvent('opened'), stubbed, {...awaited, CHANGE_VALIDATION_EXPECTED_HEAD_SHA: HEAD, CHANGE_VALIDATION_PREVIEW_URL: value});
         const out = lines.join('\n') + JSON.stringify(stubbed.calls);
         assert.ok(!/preview-password|abc123secret|preview-user/.test(out));
       }
@@ -2027,18 +2027,18 @@ describe('target-url', () => {
 
   it('is ignored, with a warning, on a merge queue entry', async () => {
     const queued = stub({commits: QUEUE_COMMITS});
-    const entry = await runWith('merge_group', mergeGroup(), queued, {CHANGE_VALIDATION_STAGE: 'merge_queue', CHANGE_VALIDATION_TARGET_URL: PREVIEW});
+    const entry = await runWith('merge_group', mergeGroup(), queued, {CHANGE_VALIDATION_STAGE: 'merge_queue', CHANGE_VALIDATION_PREVIEW_URL: PREVIEW});
     assert.equal(entry.outputs.outcome, 'accepted');
     assert.ok(!('preview_url' in queued.sent()[0].event));
-    assert.ok(warningsOf(entry.lines).some((line) => line.includes('target-url is ignored on a merge queue entry')));
+    assert.ok(warningsOf(entry.lines).some((line) => line.includes('preview-url is ignored on a merge queue entry')));
   });
 
   it('is ignored, with a warning, on a merged pull request', async () => {
     const merged = stub({mabl: [json(200, {session_id: 's1-as', created: false, event: 'accepted', agent: 'working'})]});
-    const told = await runWith('pull_request', closedEvent(), merged, {CHANGE_VALIDATION_STAGE: '', CHANGE_VALIDATION_TARGET_URL: PREVIEW});
+    const told = await runWith('pull_request', closedEvent(), merged, {CHANGE_VALIDATION_STAGE: '', CHANGE_VALIDATION_PREVIEW_URL: PREVIEW});
     assert.equal(told.outputs.outcome, 'accepted');
     assert.ok(!('preview_url' in merged.sent()[0].event));
-    assert.ok(warningsOf(told.lines).some((line) => line.includes('target-url is ignored on a merged pull request')));
+    assert.ok(warningsOf(told.lines).some((line) => line.includes('preview-url is ignored on a merged pull request')));
   });
 
   it("is ignored, with a warning, with send: 'false'", async () => {
@@ -2046,11 +2046,11 @@ describe('target-url', () => {
     const kept = await runWith('pull_request', prEvent('synchronize', {pull_request: pullRequest()}), commentOnly, {
       CHANGE_VALIDATION_SEND: 'false',
       CHANGE_VALIDATION_COMMENT: 'true',
-      CHANGE_VALIDATION_TARGET_URL: PREVIEW,
+      CHANGE_VALIDATION_PREVIEW_URL: PREVIEW,
     });
     assert.equal(kept.outputs.outcome, 'comment_only');
     assert.equal(commentOnly.calls.length, 0);
-    assert.ok(warningsOf(kept.lines).some((line) => line.includes("target-url is ignored with send: 'false'")));
+    assert.ok(warningsOf(kept.lines).some((line) => line.includes("preview-url is ignored with send: 'false'")));
   });
 });
 

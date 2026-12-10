@@ -43,7 +43,7 @@ inputs:
     description: "'true' to fail, sending nothing, when expected-head-sha is empty where it applies: a pull request's stage request on pull_request or issue_comment. Use it when the value comes from an expression that can be empty"
     required: false
     default: 'false'
-  target-url:
+  preview-url:
     description: "On pull_request and issue_comment, where the pull request head's preview is deployed: one https URL on the default port, with no user name or password. Sent with the stage request, and used where the stage's policy target gives url_pattern, which it must match; other targets keep their own url. Needs expected-head-sha, the head the preview was deployed from. Ignored, with a warning, on merge_group, deployed commits, a merged pull request and with send 'false'"
     required: false
     default: ''

@@ -253,7 +253,7 @@ the actual preview URL with each stage request:
 
 - The mabl GitHub App reads the URL from the GitHub deployment for the pull request's head commit. Set
   `github_environment` and `github_app` to say which deployments count.
-- A workflow that calls this action passes the URL with the `target-url` input, together with `expected-head-sha`,
+- A workflow that calls this action passes the URL with the `preview-url` input, together with `expected-head-sha`,
   the commit the preview was deployed from. See [examples/pull-request-preview-url.yml](../examples/pull-request-preview-url.yml).
 
 ```yaml
@@ -268,7 +268,7 @@ target:
 Vercel, Render service previews and Heroku review apps post a GitHub deployment with the preview URL. Netlify,
 AWS Amplify, the Azure Static Web Apps action and Firebase Hosting's GitHub Action don't: they report previews in
 commit statuses, checks, pull request comments or their action's outputs. For those, take the URL from where your
-host reports it and pass it with `target-url`.
+host reports it and pass it with `preview-url`.
 
 On Vercel, set `github_environment`: Vercel doesn't mark its production deployments as production on GitHub, so
 the environment is what keeps them out. A repository with more than one Vercel project gets an environment per
@@ -280,7 +280,7 @@ project, such as `Preview – web`; use that name.
   with `preview_url_disagrees`.
 - A merge queue entry is refused with `url_pattern_on_merge_queue`, because the pull request's deployment isn't the
   queue commit's. Give a merge queue stage a `url`.
-- With `target-url`, mabl checks the URL against `url_pattern` only: `github_environment` and `github_app` are for
+- With `preview-url`, mabl checks the URL against `url_pattern` only: `github_environment` and `github_app` are for
   the mabl GitHub App. A `pull_request` workflow runs as the pull request's branch has it, so anyone who can push a
   branch can change the URL it sends, within the pattern. On a shared host's suffix, such as `https://*.vercel.app`,
   that's any site on the host, and the stage's tests, logins and `http_settings_from` headers go to it. Prefer a
