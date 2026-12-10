@@ -290,6 +290,16 @@ describe('a revision', () => {
     assert.ok(lines.some((line) => line.startsWith('::warning') && line.includes('first 100 of the 120 labels')));
   });
 
+  it("ignores preview-url on a deployment_status, with a warning, since only a pull request's stage request sends it", async () => {
+    const stubbed = stub();
+    const payload = {deployment: {sha: HEAD}, deployment_status: {state: 'success', environment_url: 'https://preview.example.test'}};
+    const {outputs, lines} = await runWith('deployment_status', payload, stubbed, {CHANGE_VALIDATION_PREVIEW_URL: 'https://preview.example.test'});
+
+    assert.equal(outputs.outcome, 'accepted');
+    assert.ok(!('preview_url' in stubbed.sent()[0].event));
+    assert.ok(lines.some((line) => line.startsWith('::warning') && line.includes('preview-url is ignored on a deployed commit')));
+  });
+
   it('marks the paths truncated when the base is not an ancestor of the head, since the comparison starts at their merge base', async () => {
     const stubbed = stub({rangeStatus: 'diverged'});
     const {lines} = await runWith('push', tagPush, stubbed);

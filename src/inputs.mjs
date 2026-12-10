@@ -12,6 +12,7 @@ export const INPUTS = {
   'change-description-head-sha': 'CHANGE_DESCRIPTION_HEAD_SHA',
   'expected-head-sha': 'CHANGE_VALIDATION_EXPECTED_HEAD_SHA',
   'require-expected-head': 'CHANGE_VALIDATION_REQUIRE_EXPECTED_HEAD',
+  'preview-url': 'CHANGE_VALIDATION_PREVIEW_URL',
   'head-sha': 'CHANGE_VALIDATION_HEAD_SHA',
   'base-sha': 'CHANGE_VALIDATION_BASE_SHA',
   'dry-run': 'CHANGE_VALIDATION_DRY_RUN',

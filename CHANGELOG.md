@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- A new input, `preview-url`, sends the URL of a pull request head's preview deployment with the stage request, as
+  `event.preview_url`. A stage whose policy target gives `url_pattern` runs its tests there when the URL matches
+  the pattern; other targets keep their own `url`. It applies to a pull request's stage request and a comment's,
+  and needs `expected-head-sha`, since mabl keeps the first URL it gets for a head. A value that isn't one `https://`
+  URL on the default port, without a user name or password, fails the run on any event. On a merge queue entry, a
+  deployed commit, a merged pull request and with `send: false`, the action ignores it with a warning.
+- The policy file reference covers `{pr}` in a target's `url` and `api_url`, `url_pattern` with
+  `github_environment` and `github_app`, and `http_settings_from`, and has a new section on preview URLs.
+- New example: `examples/pull-request-preview-url.yml`.
+
 ## 1.1.6
 
 - Calls to mabl's api and GitHub's api send a `User-Agent` of `mabl-change-validation-action/<version>`, the action's

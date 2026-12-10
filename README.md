@@ -131,6 +131,7 @@ or the action refuses it. `base-sha` is the commit the environment ran before, w
 | `change-description-head-sha` | | The head `change-description` was written for; required with it |
 | `expected-head-sha` | | On a pull request or a comment: send only if the pull request's head is still this commit; empty turns the check off. See [Sending only the head you checked](#sending-only-the-head-you-checked) |
 | `require-expected-head` | `false` | `true` fails, sending nothing, when `expected-head-sha` is empty where it applies |
+| `preview-url` | | On a pull request or a comment: the URL of the head's preview deployment, for a policy target with `url_pattern`. Needs `expected-head-sha`. See [Preview URLs](docs/policy-file.md#preview-urls) |
 | `head-sha`, `base-sha` | the event's | For a deployed commit: the commit, and the one the environment ran before |
 | `trigger-word` | | On `issue_comment`, the word a comment must start with, such as `/mabl`. See [Comment commands](#comment-commands) |
 | `comment` | `false` | `true` keeps one comment on the pull request with mabl's report. See [The pull request comment](#the-pull-request-comment) |
@@ -327,6 +328,9 @@ An empty value turns the check off, and some expressions are empty on some event
 `github.event.pull_request.head.sha` is empty on `issue_comment`, so a comment workflow has to look the head up
 itself, for example with the same API call its own check makes. Set `require-expected-head: true` to make an empty
 value fail the run, sending nothing, instead of sending unchecked.
+
+To send the preview URL for a stage whose policy target gives `url_pattern`, pass it as `preview-url` with
+`expected-head-sha`. See [Preview URLs](docs/policy-file.md#preview-urls) and [examples/pull-request-preview-url.yml](examples/pull-request-preview-url.yml).
 
 ## Good to know
 

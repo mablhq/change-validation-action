@@ -54,6 +54,25 @@ const COMMITS_PER_QUERY = 50;
 const MAX_PULL_REQUESTS = 100;
 // The events route's cap on event.labels.
 const MAX_LABELS = 100;
+// The events route's cap on event.preview_url.
+const MAX_PREVIEW_URL_CHARS = 2_048;
+
+// What the events route takes as event.preview_url: one https URL on the default port, with a host and no login.
+function isPreviewUrl(text) {
+  if (text.length > MAX_PREVIEW_URL_CHARS || !text.startsWith('https://') || /[\s\p{Cc}\p{Cf}]/u.test(text)) {
+    return false;
+  }
+  try {
+    const url = new URL(text);
+    return url.port === '' && url.username === '' && url.password === '' && url.hostname !== '';
+  } catch {
+    return false;
+  }
+}
+
+// preview-url is a pull request head's preview, so only that head's stage request sends it.
+const ignoredPreviewUrl = (env, where) =>
+  String(env.CHANGE_VALIDATION_PREVIEW_URL ?? '').trim() ? [`preview-url is ignored ${where}: only a pull request's stage request sends it`] : [];
 
 
 const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
@@ -505,7 +524,7 @@ async function buildRevisionRequest({eventName, payload, env, fetchImpl}) {
   const allLabels = [...new Set((behind.get(head) ?? []).flatMap((pull) => pull.labels))];
   const labels = allLabels.slice(0, MAX_LABELS);
 
-  const warnings = [];
+  const warnings = ignoredPreviewUrl(env, 'on a deployed commit');
   if (allLabels.length > labels.length) {
     warnings.push(`sent the first ${MAX_LABELS} of the ${allLabels.length} labels on the pull requests behind ${short(head)}`);
   }
@@ -635,7 +654,7 @@ async function buildMergedRequest({payload, env, fetchImpl}) {
     ...(policy.found ? {text: policy.text, sha256: sha256(policy.text)} : {}),
   };
   return {
-    warnings: [],
+    warnings: ignoredPreviewUrl(env, 'on a merged pull request'),
     body: {
       reference: {type: 'pull_request', id: `${repositoryId}#${pr.number}`, url: pr.html_url},
       event: {kind: MERGED_EVENT_KIND, head_sha: merge, head_ref: pr.head.ref, occurred_at: occurredAt},
@@ -770,6 +789,11 @@ export async function buildRequest({eventName, payload, env, fetchImpl, now = Da
   if (expectedHeadApplies && !expectedHead && String(env.CHANGE_VALIDATION_REQUIRE_EXPECTED_HEAD ?? '').trim() === 'true') {
     throw new Error('require-expected-head is true, but expected-head-sha is empty');
   }
+  // mabl keeps a head's first URL for the stage, so a preview of another head would stick to this one.
+  const previewUrl = queued ? '' : String(env.CHANGE_VALIDATION_PREVIEW_URL ?? '').trim();
+  if (previewUrl && !expectedHead) {
+    throw new Error('preview-url needs expected-head-sha, the head its preview was deployed from');
+  }
 
   const repository = env.GITHUB_REPOSITORY ?? '';
   const githubApiUrl = (env.GITHUB_API_URL || 'https://api.github.com').replace(/\/+$/, '');
@@ -837,7 +861,7 @@ export async function buildRequest({eventName, payload, env, fetchImpl, now = Da
   // change than the one sent, and the pull request starts over once.
   // The paths also go out as changed_paths. A built description can't do without them; with a
   // caller's description a failed read only leaves changed_paths out.
-  const warnings = [];
+  const warnings = queued ? ignoredPreviewUrl(env, 'on a merge queue entry') : [];
   let changed = null;
   let moved = null;
   try {
@@ -961,6 +985,7 @@ export async function buildRequest({eventName, payload, env, fetchImpl, now = Da
         ...(paths ?? {}),
         ...(pullRequestHead ? {pull_request_head_sha: pullRequestHead} : {}),
         ...(mablBranch ? {mabl_branch: mablBranch} : {}),
+        ...(previewUrl ? {preview_url: previewUrl} : {}),
         ...(command !== '' ? {command} : {}),
       },
       related_artifacts: [{artifact_type: 'inline', name: 'validation_policy', artifact_data: {type: 'json', value}}],
@@ -1068,6 +1093,13 @@ export async function run({
   const requireInput = String(env.CHANGE_VALIDATION_REQUIRE_EXPECTED_HEAD ?? '').trim();
   if (requireInput !== '' && requireInput !== 'true' && requireInput !== 'false') {
     return inputError(`require-expected-head has to be 'true' or 'false', got ${quoted(requireInput)}`);
+  }
+  const previewUrlInput = String(env.CHANGE_VALIDATION_PREVIEW_URL ?? '').trim();
+  if (previewUrlInput !== '' && !isPreviewUrl(previewUrlInput)) {
+    return inputError(
+      // Never echo the value: it may carry a login or a token in its query.
+      `preview-url has to be one https URL on the default port, with no user name or password, up to ${MAX_PREVIEW_URL_CHARS.toLocaleString('en-US')} characters`,
+    );
   }
   if (sendInput === 'false') {
     if (env.CHANGE_VALIDATION_AWAIT === 'true') {
@@ -1184,6 +1216,9 @@ async function planCommentOnlyRun({env, fetchImpl, print}) {
   }
   if (!String(env.MABL_WORKSPACE_ID ?? '').trim()) {
     return fail('workspace-id is required: the id of the mabl workspace to validate in');
+  }
+  if (String(env.CHANGE_VALIDATION_PREVIEW_URL ?? '').trim()) {
+    annotate('warning', "preview-url is ignored with send: 'false', which sends no stage request");
   }
   annotate('notice', `pull request #${number}: no stage request sent (send: 'false'); keeping its comment current`);
   return finish('comment_only', 0, String(number));
