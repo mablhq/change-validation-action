@@ -423,8 +423,8 @@ merge_mabl_branches: true
 - The merge is fast-forward only. If master has moved past the branch for a test or flow it changed, mabl leaves
   the branch open and reports it as diverged, for someone to merge by hand. mabl never forces a merge.
 - mabl merges as the API key that tells it the pull request merged. That key must be able to merge mabl branches:
-  a **Command Line Interface** key made for this workflow, on an account with mabl branching. An **Editor** key can't, and gets
-  `principal_too_narrow`.
+  a **CI/CD Integration** or **Command Line Interface** key made for this workflow, on an account with mabl
+  branching. An **Editor** key can't, and gets `principal_too_narrow`.
 - The pull request's status reports what happened to the branch: `merged`, `left` (the policy doesn't merge
   branches), `nothing_to_merge`, `diverged`, `not_open`, or `failed`. The action logs it on the merged pull
   request's run, and the pull request comment shows it. `diverged` and `failed` fail that run, so someone finishes

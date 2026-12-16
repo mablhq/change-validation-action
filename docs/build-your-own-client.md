@@ -151,7 +151,7 @@ mabl then merges the pull request's mabl branch into master. Without it, the eve
   `base_sha` and `head_sha`.
 - The event needs an earlier stage request for the pull request. Without one, mabl answers `no_change_agent`, and
   there is nothing to do.
-- mabl merges as the API key that sends the event, so it must be a Command Line Interface key. Another key gets
+- mabl merges as the API key that sends the event, so it must be a CI/CD Integration or Command Line Interface key. Another key gets
   `principal_too_narrow`.
 - The merge is fast-forward only. A branch master has moved past is left open and reported as `diverged`.
 - A pull request merges once. A repeat for the same merge commit is a `duplicate` and merges nothing, unless the

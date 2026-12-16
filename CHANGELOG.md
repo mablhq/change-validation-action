@@ -11,6 +11,8 @@
 - The policy file reference covers `{pr}` in a target's `url` and `api_url`, `url_pattern` with
   `github_environment` and `github_app`, and `http_settings_from`, and has a new section on preview URLs.
 - New example: `examples/pull-request-preview-url.yml`.
+- The README and docs name CI/CD Integration keys, which can now send stage requests, read the status and the
+  report, and have mabl merge a pull request's mabl branch.
 
 ## 1.1.6
 

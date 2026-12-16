@@ -27,9 +27,10 @@ of them.
 ## Before you start
 
 - A mabl workspace with generative AI features.
-- A mabl API key of the **Command Line Interface** or **Editor** type, stored as an encrypted secret, for example
-  `MABL_API_KEY`. See [managing API keys](https://help.mabl.com/hc/en-us/articles/17776006239764). Make a key for this
-  workflow, not a personal one. To have mabl merge mabl branches, it must be a Command Line Interface key.
+- A mabl API key of the **CI/CD Integration**, **Command Line Interface** or **Editor** type, stored as an encrypted
+  secret, for example `MABL_API_KEY`. See [managing API keys](https://help.mabl.com/hc/en-us/articles/17776006239764).
+  Make a key for this workflow, not a personal one. To have mabl merge mabl branches, it must be a CI/CD Integration
+  or Command Line Interface key.
 - Your mabl workspace's ID, which every call names. Workspace IDs aren't secret.
 - A `.mabl/policy.yaml` that names your mabl application, environment and plans, and the stages your workflow
   asks for. Start from [examples/policy.yaml](examples/policy.yaml). Every setting is in the
@@ -119,7 +120,7 @@ or the action refuses it. `base-sha` is the commit the environment ran before, w
 
 | Input | Default | |
 |---|---|---|
-| `mabl-api-key` | required | A Command Line Interface or Editor key. The first stage request for a pull request decides which key mabl acts as for it |
+| `mabl-api-key` | required | A CI/CD Integration, Command Line Interface or Editor key. The first stage request for a pull request decides which key mabl acts as for it |
 | `stage` | | The policy stage to validate, by the name your policy gives it |
 | `workspace-id` | required | The ID of the mabl workspace to validate in |
 | `dry-run` | `false` | `true` reports what would run without starting a test run |
