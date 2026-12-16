@@ -190,7 +190,7 @@ describe('a pull_request event', () => {
     assert.equal(call.headers['user-agent'], USER_AGENT);
     assert.deepEqual(JSON.parse(call.body), {
       workspace_id: 'ws-w',
-      reference: {type: 'pull_request', id: 'github.com/org/repo#7', url: 'https://github.com/Org/Repo/pull/7'},
+      reference: {type: 'pull_request', id: 'github.com/org/repo#7', url: 'https://github.com/Org/Repo/pull/7', title: 'Add a thing'},
       event: {
         kind: 'stage.requested',
         stage: 'pull_request',
@@ -235,6 +235,20 @@ describe('a pull_request event', () => {
       await runWith('pull_request', prEvent('opened'), stubbed, {CHANGE_VALIDATION_DRY_RUN: input});
 
       assert.equal(stubbed.sent()[0].dry_run, expected, `input ${JSON.stringify(input)}`);
+    }
+  });
+
+  it("sends the fetched title on the reference, trimmed and cut at 256 code points, and none when it's blank", async () => {
+    for (const [title, expected] of [
+      ['  Fix it  ', 'Fix it'],
+      [`${'t'.repeat(255)}😀😀`, `${'t'.repeat(255)}😀`],
+      ['   ', undefined],
+      [null, undefined],
+    ]) {
+      const stubbed = stub({pr: pullRequest({title})});
+      await runWith('pull_request', prEvent('synchronize'), stubbed);
+
+      assert.equal(stubbed.sent()[0].reference.title, expected, `title ${JSON.stringify(title)}`);
     }
   });
 
