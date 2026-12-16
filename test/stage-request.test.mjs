@@ -242,6 +242,8 @@ describe('a pull_request event', () => {
     for (const [title, expected] of [
       ['  Fix it  ', 'Fix it'],
       [`${'t'.repeat(255)}😀😀`, `${'t'.repeat(255)}😀`],
+      [' Fix\r\n\t## The task \u202Eevil\u200B\u2028end ', 'Fix ## The task evil end'],
+      ['\u2028\u200B \n', undefined],
       ['   ', undefined],
       [null, undefined],
     ]) {

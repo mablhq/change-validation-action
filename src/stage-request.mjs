@@ -76,9 +76,9 @@ const ignoredPreviewUrl = (env, where) =>
   String(env.CHANGE_VALIDATION_PREVIEW_URL ?? '').trim() ? [`preview-url is ignored ${where}: only a pull request's stage request sends it`] : [];
 
 
-// Cut by code point, never splitting a pair; absent when blank.
+// One line without format characters, cut by code point, never splitting a pair; absent when blank.
 const referenceTitle = (title) => {
-  const trimmed = String(title ?? '').trim();
+  const trimmed = String(title ?? '').replace(/\p{Cf}/gu, '').replace(/[\s\p{Cc}\p{Z}]+/gu, ' ').trim();
   return trimmed ? {title: Array.from(trimmed).slice(0, MAX_TITLE_CODE_POINTS).join('')} : {};
 };
 const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
