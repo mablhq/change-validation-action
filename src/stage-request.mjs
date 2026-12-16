@@ -76,10 +76,12 @@ const ignoredPreviewUrl = (env, where) =>
   String(env.CHANGE_VALIDATION_PREVIEW_URL ?? '').trim() ? [`preview-url is ignored ${where}: only a pull request's stage request sends it`] : [];
 
 
-// One line without format characters, cut by code point, never splitting a pair; absent when blank.
+// One line, with format characters dropped but for the joiners scripts and emoji need, cut by code point so a
+// pair is never split; absent when blank. mabl bounds the title the same way.
 const referenceTitle = (title) => {
-  const trimmed = String(title ?? '').replace(/\p{Cf}/gu, '').replace(/[\s\p{Cc}\p{Z}]+/gu, ' ').trim();
-  return trimmed ? {title: Array.from(trimmed).slice(0, MAX_TITLE_CODE_POINTS).join('')} : {};
+  const line = String(title ?? '').replace(/(?![\u200C\u200D])\p{Cf}/gu, '').replace(/[\p{Cc}\p{Z}]+/gu, ' ').trim();
+  const cut = Array.from(line).slice(0, MAX_TITLE_CODE_POINTS).join('').trimEnd();
+  return cut ? {title: cut} : {};
 };
 const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
 const realSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

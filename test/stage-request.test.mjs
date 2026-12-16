@@ -244,6 +244,9 @@ describe('a pull_request event', () => {
       [`${'t'.repeat(255)}😀😀`, `${'t'.repeat(255)}😀`],
       [' Fix\r\n\t## The task \u202Eevil\u200B\u2028end ', 'Fix ## The task evil end'],
       ['\u2028\u200B \n', undefined],
+      ['a\u0085b\u001Bc', 'a b c'],
+      ['می\u200Cخواهم 👩\u200D💻', 'می\u200Cخواهم 👩\u200D💻'],
+      [`${'t'.repeat(255)} x`, 't'.repeat(255)],
       ['   ', undefined],
       [null, undefined],
     ]) {
