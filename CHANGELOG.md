@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.7
 
 - A pull request's stage request now sends its title with the reference, so mabl can name the pull request in its
   results without a deployment event that lists it. The title is cut at 256 characters.
