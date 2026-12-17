@@ -190,7 +190,7 @@ describe('a pull_request event', () => {
     assert.equal(call.headers['user-agent'], USER_AGENT);
     assert.deepEqual(JSON.parse(call.body), {
       workspace_id: 'ws-w',
-      reference: {type: 'pull_request', id: 'github.com/org/repo#7', url: 'https://github.com/Org/Repo/pull/7'},
+      reference: {type: 'pull_request', id: 'github.com/org/repo#7', url: 'https://github.com/Org/Repo/pull/7', title: 'Add a thing'},
       event: {
         kind: 'stage.requested',
         stage: 'pull_request',
@@ -235,6 +235,25 @@ describe('a pull_request event', () => {
       await runWith('pull_request', prEvent('opened'), stubbed, {CHANGE_VALIDATION_DRY_RUN: input});
 
       assert.equal(stubbed.sent()[0].dry_run, expected, `input ${JSON.stringify(input)}`);
+    }
+  });
+
+  it("sends the fetched title on the reference, trimmed and cut at 256 code points, and none when it's blank", async () => {
+    for (const [title, expected] of [
+      ['  Fix it  ', 'Fix it'],
+      [`${'t'.repeat(255)}😀😀`, `${'t'.repeat(255)}😀`],
+      [' Fix\r\n\t## The task \u202Eevil\u200B\u2028end ', 'Fix ## The task evil end'],
+      ['\u2028\u200B \n', undefined],
+      ['a\u0085b\u001Bc', 'a b c'],
+      ['می\u200Cخواهم 👩\u200D💻', 'می\u200Cخواهم 👩\u200D💻'],
+      [`${'t'.repeat(255)} x`, 't'.repeat(255)],
+      ['   ', undefined],
+      [null, undefined],
+    ]) {
+      const stubbed = stub({pr: pullRequest({title})});
+      await runWith('pull_request', prEvent('synchronize'), stubbed);
+
+      assert.equal(stubbed.sent()[0].reference.title, expected, `title ${JSON.stringify(title)}`);
     }
   });
 

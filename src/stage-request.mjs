@@ -56,6 +56,7 @@ const MAX_PULL_REQUESTS = 100;
 const MAX_LABELS = 100;
 // The events route's cap on event.preview_url.
 const MAX_PREVIEW_URL_CHARS = 2_048;
+const MAX_TITLE_CODE_POINTS = 256;
 
 // What the events route takes as event.preview_url: one https URL on the default port, with a host and no login.
 function isPreviewUrl(text) {
@@ -75,6 +76,13 @@ const ignoredPreviewUrl = (env, where) =>
   String(env.CHANGE_VALIDATION_PREVIEW_URL ?? '').trim() ? [`preview-url is ignored ${where}: only a pull request's stage request sends it`] : [];
 
 
+// One line, with format characters dropped but for the joiners scripts and emoji need, cut by code point so a
+// pair is never split; absent when blank. mabl bounds the title the same way.
+const referenceTitle = (title) => {
+  const line = String(title ?? '').replace(/(?![\u200C\u200D])\p{Cf}/gu, '').replace(/[\p{Cc}\p{Z}]+/gu, ' ').trim();
+  const cut = Array.from(line).slice(0, MAX_TITLE_CODE_POINTS).join('').trimEnd();
+  return cut ? {title: cut} : {};
+};
 const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
 const realSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -805,7 +813,7 @@ export async function buildRequest({eventName, payload, env, fetchImpl, now = Da
   }
   const repositoryId = repositoryIdOf(env.GITHUB_SERVER_URL || 'https://github.com', repository);
   const base = {
-    reference: {type: 'pull_request', id: `${repositoryId}#${number}`, url: pr.html_url},
+    reference: {type: 'pull_request', id: `${repositoryId}#${number}`, url: pr.html_url, ...referenceTitle(pr.title)},
   };
 
   if (fromComment) {

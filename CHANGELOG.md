@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.1.7
 
+- A pull request's stage request now sends its title with the reference, so mabl can name the pull request in its
+  results without a deployment event that lists it. The title is cut at 256 characters.
 - A new input, `preview-url`, sends the URL of a pull request head's preview deployment with the stage request, as
   `event.preview_url`. A stage whose policy target gives `url_pattern` runs its tests there when the URL matches
   the pattern; other targets keep their own `url`. It applies to a pull request's stage request and a comment's,
