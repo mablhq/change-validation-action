@@ -368,6 +368,15 @@ export async function main({env = process.env, fetchImpl = fetch, sleep = (ms) =
   // A merged pull request's comment is read and posted again after one interval: a merge queue run that
   // read the report before the merge may post after this run's first write, and a single read may fail.
   const maxReads = {once: 1, merged: 2}[plan] ?? Infinity;
+  // The report's status leaves out stages another sender requested, though its markdown shows them.
+  const othersMoving = async () => {
+    const answer = await readReport({apiUrl, apiKey, request: {workspace_id: workspaceId, reference: request.reference, trusted_providers: 'any'}, fetchImpl});
+    if (answer.status >= 200 && answer.status < 300) {
+      return isObject(answer.body) && checksMoving(answer.body);
+    }
+    return answer.status < 400 || answer.status >= 500 || answer.status === 429;
+  };
+  let othersSettled = false;
   for (let reads = 1; ; reads += 1) {
     const answer = await readReport({apiUrl, apiKey, request, fetchImpl});
     const ok = answer.status >= 200 && answer.status < 300;
@@ -404,7 +413,16 @@ export async function main({env = process.env, fetchImpl = fetch, sleep = (ms) =
         log(`${commentLabel}: not posted this time (${error.message})`);
       }
       if (plan === 'wait' && posted && analysesFinished(latestReport) && !checksMoving(latestReport)) {
-        return;
+        if (othersSettled) {
+          return;
+        }
+        othersSettled = !(await othersMoving());
+        // The report just posted may predate the last of those results, so it is read and posted once more.
+        if (othersSettled) {
+          continue;
+        }
+      } else {
+        othersSettled = false;
       }
     } else {
       log(`${commentLabel}: skipped a read, mabl answered ${ok ? reason : describeAnswer(answer)}`);

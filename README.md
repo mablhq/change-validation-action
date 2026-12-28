@@ -171,7 +171,9 @@ checks the new head.
 - **On a pull request stage request** mabl took (`accepted` or `duplicate`), it keeps the comment current for up
   to `comment-wait-minutes`, reading the report every 20 seconds until each application the change reaches has its
   analysis and no check is still `waiting` on mabl's agent or `running` its tests, so the comment shows the tests'
-  results. Give the job `pull-requests: write` and a `timeout-minutes` of at least `comment-wait-minutes` + 5.
+  results. That includes checks the mabl GitHub App or another workflow requested, since the comment shows them too, so
+  the job can run until those finish. Give the job `pull-requests: write` and a `timeout-minutes` of at least
+  `comment-wait-minutes` + 5.
 - **On an awaited merge queue entry**, it updates the comment once, after the status is published.
 - **With `send: false`**, on a pull request or comment event, it keeps the comment current the same way, without
   sending anything. After a comment's request at a head mabl already analysed, a check reads `waiting` until

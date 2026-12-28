@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.8
+
+- With `comment: true`, the action now also waits for checks that the mabl GitHub App or another workflow requested on
+  the same pull request. Before, it stopped once its own checks finished, so the comment could keep showing the others
+  as running. The job can run longer, still up to `comment-wait-minutes`.
+
 ## 1.1.7
 
 - A pull request's stage request now sends its title with the reference, so mabl can name the pull request in its
