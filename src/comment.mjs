@@ -31,9 +31,9 @@ const UPDATE_MUTATION = 'mutation($id: ID!, $body: String!) { updateIssueComment
 
 const sendsNothing = (env) => String(env.CHANGE_VALIDATION_SEND ?? '').trim() === 'false';
 
-// `wait` on a pull request's own stage request mabl took, or on a pull request or comment event with
-// send: 'false'; `merged` after a merged event mabl took; `once` after an awaited merge queue entry's
-// status was published; otherwise null.
+// `wait` on a pull request's own stage request mabl took, a comment's included, or on a pull request or
+// comment event with send: 'false'; `merged` after a merged event mabl took; `once` after an awaited merge
+// queue entry's status was published; otherwise null.
 export function commentPlan({env, payload}) {
   if (String(env.CHANGE_VALIDATION_COMMENT ?? '').trim().toLowerCase() !== 'true' || !/^[1-9][0-9]*$/.test(String(env.PULL_REQUEST_NUMBER ?? ''))) {
     return null;
@@ -45,7 +45,13 @@ export function commentPlan({env, payload}) {
   if (env.CHANGE_VALIDATION_AWAIT === 'true') {
     return eventName === 'merge_group' && String(env.CHANGE_VALIDATION_STATUS ?? '') !== '' ? 'once' : null;
   }
-  if (eventName !== 'pull_request' || !TAKEN.has(env.CHANGE_VALIDATION_OUTCOME)) {
+  if (!TAKEN.has(env.CHANGE_VALIDATION_OUTCOME)) {
+    return null;
+  }
+  if (eventName === 'issue_comment') {
+    return 'wait';
+  }
+  if (eventName !== 'pull_request') {
     return null;
   }
   return payload?.action === 'closed' ? 'merged' : 'wait';

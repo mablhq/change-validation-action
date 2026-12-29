@@ -168,9 +168,9 @@ keeps the comment current and the report is for an older head than the pull requ
 workflow sent nothing for, a line under the heading names both commits and the comment, your `trigger-word`, that
 checks the new head.
 
-- **On a pull request stage request** mabl took (`accepted` or `duplicate`), it keeps the comment current for up
-  to `comment-wait-minutes`, reading the report every 20 seconds until each application the change reaches has its
-  analysis and no check is still `waiting` on mabl's agent or `running` its tests, so the comment shows the tests'
+- **On a pull request stage request** mabl took (`accepted` or `duplicate`), a comment's included, it keeps the
+  comment current for up to `comment-wait-minutes`, reading the report every 20 seconds until each application the
+  change reaches has its analysis and no check is still `waiting` on mabl's agent or `running` its tests, so the comment shows the tests'
   results. That includes checks the mabl GitHub App or another workflow requested, since the comment shows them too, so
   the job can run until those finish. Give the job `pull-requests: write` and a `timeout-minutes` of at least
   `comment-wait-minutes` + 5.
@@ -185,7 +185,7 @@ checks the new head.
   that mentions the pull request's author and whoever merged it, names the branch, and says to merge it by hand in
   mabl. An edit to the report comment notifies nobody, and until the branch is merged master's tests lack the
   pull request's test changes, so other pull requests' checks can fail on them.
-- **Never on** deployed commits or a request mabl didn't take, and on a comment event only with `send: false`.
+- **Never on** deployed commits or a request mabl didn't take.
 
 The comment can't change the request's outcome, outputs or commit status: a failed report read or post is a log
 line or one warning, never a failed step. It updates the oldest comment the same token wrote for the same mabl
@@ -211,7 +211,8 @@ Without a request of its own, it reads the report again just before each write, 
 report than a run that sent a request has just written. If that read fails or names another session, it writes
 nothing and tries again on the next poll. A run that sends and a run with `send: false` for the
 same pull request can still overlap for that one read, so give both a concurrency group per pull request where
-you can.
+you can. After a comment's request, the step that sent it keeps the comment current, so it needs no second step with
+`send: false`.
 
 Use it when your workflow decides not to send, but the comment should still catch up. For example, a workflow
 that sends only a pull request's first commit can still keep the comment current on later pushes, so it
@@ -289,9 +290,10 @@ default branch before `/mabl` works on any pull request.
   ```
 
   The request goes, as typed, to the pull request's mabl agent with a fresh stage request for the current head.
-  There is no fixed syntax to learn. The action reports that mabl took the request, not what the agent did with
-  it. `duplicate` means mabl already had a request for that head at that moment, so the text wasn't applied
-  again, and a request over 2,000 characters fails the step and sends nothing.
+  There is no fixed syntax to learn. The step's outcome says only that mabl took the request. With `comment: true`,
+  the pull request's comment then shows what the agent did with it, such as a test it updated and the run after,
+  for up to `comment-wait-minutes`. `duplicate` means mabl already had a request for that head at that moment, so
+  the text wasn't applied again, and a request over 2,000 characters fails the step and sends nothing.
 - Only the first line is read, and text on later lines is not sent. A comment that doesn't start with `/mabl`
   and a space, or isn't exactly `/mabl`, is skipped without a reply: that includes `/mabl` mid-sentence or on a
   later line. `/mabl` alone on the first line with more lines under it is skipped by the reusable workflow's job

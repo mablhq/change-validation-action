@@ -5,6 +5,11 @@
 - With `comment: true`, the action now also waits for checks that the mabl GitHub App or another workflow requested on
   the same pull request. Before, it stopped once its own checks finished, so the comment could keep showing the others
   as running. The job can run longer, still up to `comment-wait-minutes`.
+- With `comment: true`, a comment's stage request mabl took (`accepted` or `duplicate`) keeps the pull request's
+  comment current for up to `comment-wait-minutes`, as a push's does. The comment used to stay at the result before
+  the request, so a test mabl's agent updated on request still showed as failed after its run passed. If your workflow
+  follows a comment's request with a second step that has `send: false`, remove one of the two waits: together they can
+  outlast the job's `timeout-minutes`, and steps after the first start only when its wait ends.
 
 ## 1.1.7
 

@@ -541,11 +541,12 @@ describe('the comment on a merge queue entry', () => {
 });
 
 describe('when the comment step posts nothing', () => {
-  it('is off unless comment is true, and off for commands, pull requests closed without merging and requests mabl did not take', async () => {
+  it('is off unless comment is true, and off for pull requests closed without merging and requests mabl did not take', async () => {
     for (const [env, payload] of [
       [{CHANGE_VALIDATION_COMMENT: ''}, undefined],
       [{CHANGE_VALIDATION_COMMENT: 'false'}, undefined],
-      [{GITHUB_EVENT_NAME: 'issue_comment'}, {action: 'created'}],
+      [{GITHUB_EVENT_NAME: 'issue_comment', CHANGE_VALIDATION_OUTCOME: 'skipped'}, {action: 'created'}],
+      [{GITHUB_EVENT_NAME: 'issue_comment', CHANGE_VALIDATION_OUTCOME: 'superseded'}, {action: 'created'}],
       [{CHANGE_VALIDATION_OUTCOME: 'skipped'}, {action: 'closed'}],
       [{CHANGE_VALIDATION_OUTCOME: 'superseded'}, {action: 'closed'}],
       [{CHANGE_VALIDATION_OUTCOME: 'no_change_agent'}, {action: 'closed'}],
@@ -594,11 +595,31 @@ describe("the comment with send 'false'", () => {
     });
   }
 
+  it("keeps the comment current after a comment's own request mabl took, as after a push's", async () => {
+    for (const [send, outcome] of [['', 'accepted'], ['true', 'duplicate']]) {
+      const waiting = json(200, reportOf({analysed: [true], text: 'waiting', checks: ['waiting']}));
+      const stubbed = stub({
+        reports: [waiting, waiting, json(200, reportOf({analysed: [true], text: 'passed', checks: ['passed']}))],
+        comments: [{id: 'IC_1', body: bodyOf('failed', 's1-as'), author: OURS}],
+      });
+      const lines = await step(
+        stubbed,
+        {GITHUB_EVENT_NAME: 'issue_comment', CHANGE_VALIDATION_SEND: send, CHANGE_VALIDATION_OUTCOME: outcome},
+        {action: 'created', issue: {number: 7, pull_request: {url: 'x'}}},
+      );
+
+      assert.equal(stubbed.reads().at(-1).at - stubbed.reads()[0].at, 2 * POLL_INTERVAL_MS, outcome);
+      assert.equal(stubbed.store[0].body, bodyOf('passed', 's1-as'), outcome);
+      assert.deepEqual(warnings(lines), [], outcome);
+    }
+  });
+
   it('keeps reading while a check waits on the agent or runs its tests, though every analysis is there', async () => {
     const issueComment = ['issue_comment', {action: 'created', issue: {number: 7, pull_request: {url: 'x'}}}];
     const pullRequest = ['pull_request', {action: 'synchronize'}];
     for (const [label, env, [eventName, payload], moving] of [
       ['comment, waiting', COMMENT_ONLY, issueComment, 'waiting'],
+      ["comment's own request, waiting", {}, issueComment, 'waiting'],
       ['send: false on a push, waiting', COMMENT_ONLY, pullRequest, 'waiting'],
       ['stage request, running', {}, pullRequest, 'running'],
     ]) {
@@ -809,14 +830,6 @@ describe("the comment with send 'false'", () => {
       const stubbed = stub();
       await step(stubbed, env);
       assert.equal(stubbed.calls.length, 0, JSON.stringify(env));
-    }
-  });
-
-  it('keeps no comment after a sent issue_comment request', async () => {
-    for (const send of ['', 'true']) {
-      const stubbed = stub();
-      await step(stubbed, {GITHUB_EVENT_NAME: 'issue_comment', CHANGE_VALIDATION_SEND: send}, {action: 'created'});
-      assert.equal(stubbed.calls.length, 0, send);
     }
   });
 });
