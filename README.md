@@ -169,11 +169,11 @@ workflow sent nothing for, a line under the heading names both commits and the c
 checks the new head.
 
 - **On a pull request stage request** mabl took (`accepted` or `duplicate`), a comment's included, it keeps the
-  comment current for up to `comment-wait-minutes`, reading the report every 20 seconds until each application the
-  change reaches has its analysis and no check is still `waiting` on mabl's agent or `running` its tests, so the comment shows the tests'
-  results. That includes checks the mabl GitHub App or another workflow requested, since the comment shows them too, so
-  the job can run until those finish. Give the job `pull-requests: write` and a `timeout-minutes` of at least
-  `comment-wait-minutes` + 5.
+  comment current for up to `comment-wait-minutes`, reading the report every 20 seconds until every analysis it
+  asked for is in and no check is still `waiting` on mabl's agent or `running` its tests, so the comment shows the
+  tests' results. A stage that only runs suites has no analysis to wait for. The wait includes checks the mabl GitHub
+  App or another workflow requested, since the comment shows them too, so the job can run until those finish. Give the
+  job `pull-requests: write` and a `timeout-minutes` of at least `comment-wait-minutes` + 5.
 - **On an awaited merge queue entry**, it updates the comment once, after the status is published.
 - **With `send: false`**, on a pull request or comment event, it keeps the comment current the same way, without
   sending anything. After a comment's request at a head mabl already analysed, a check reads `waiting` until

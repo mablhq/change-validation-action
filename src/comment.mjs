@@ -14,6 +14,9 @@ export const REPORT_PATH = '/changeValidation/report';
 export const MARKER = '<!-- mabl-change-validation -->';
 const DATA_PREFIX = '<!-- mabl-change-validation-data ';
 const DATA_SUFFIX = ' -->';
+// Check statuses that don't say whether the check's analysis is in, and the dispatch states that do.
+const UNANALYZED_STATUSES = new Set(['report_only', 'waived']);
+const FINISHED_DISPATCHES = new Set(['dispatched', 'nothing_to_run', 'dry_run', 'refused']);
 export const POLL_INTERVAL_MS = 20_000;
 const NO_CHANGE_AGENT = 'no_change_agent';
 const DEFAULT_WAIT_MINUTES = 15;
@@ -105,6 +108,20 @@ export function commentBody(report, {pullRequestHead, triggerWord}) {
 export function checksMoving(report) {
   const stages = Array.isArray(report.status?.stages) ? report.status.stages : [];
   return stages.some((stage) => Array.isArray(stage?.checks) && stage.checks.some((check) => check?.status === 'waiting' || check?.status === 'running'));
+}
+
+// Whether no analysis is still to come for the pull request's current requests. Other checks read `waiting` until
+// theirs is in. With no request at the current head, as just after a push, one may still be on its way.
+export function analysesSettled(report) {
+  const stages = Array.isArray(report.status?.stages) ? report.status.stages : [];
+  const requested = stages
+    .filter((stage) => stage?.outdated !== true && Array.isArray(stage?.checks))
+    .flatMap((stage) => stage.checks)
+    .filter((check) => isObject(check) && check.status !== 'not_requested');
+  if (requested.length === 0) {
+    return analysesFinished(report);
+  }
+  return !requested.some((check) => check.kind === 'impacted' && UNANALYZED_STATUSES.has(check.status) && !FINISHED_DISPATCHES.has(check.dispatch?.state));
 }
 
 // Why a report can't be posted, or null.
@@ -418,7 +435,7 @@ export async function main({env = process.env, fetchImpl = fetch, sleep = (ms) =
         }
         log(`${commentLabel}: not posted this time (${error.message})`);
       }
-      if (plan === 'wait' && posted && analysesFinished(latestReport) && !checksMoving(latestReport)) {
+      if (plan === 'wait' && posted && analysesSettled(latestReport) && !checksMoving(latestReport)) {
         if (othersSettled) {
           return;
         }
