@@ -31,9 +31,9 @@ const UPDATE_MUTATION = 'mutation($id: ID!, $body: String!) { updateIssueComment
 
 const sendsNothing = (env) => String(env.CHANGE_VALIDATION_SEND ?? '').trim() === 'false';
 
-// `wait` on a pull request's own stage request mabl took, or on a pull request or comment event with
-// send: 'false'; `merged` after a merged event mabl took; `once` after an awaited merge queue entry's
-// status was published; otherwise null.
+// `wait` on a pull request's own stage request mabl took, a comment's included, or on a pull request or
+// comment event with send: 'false'; `merged` after a merged event mabl took; `once` after an awaited merge
+// queue entry's status was published; otherwise null.
 export function commentPlan({env, payload}) {
   if (String(env.CHANGE_VALIDATION_COMMENT ?? '').trim().toLowerCase() !== 'true' || !/^[1-9][0-9]*$/.test(String(env.PULL_REQUEST_NUMBER ?? ''))) {
     return null;
@@ -45,7 +45,13 @@ export function commentPlan({env, payload}) {
   if (env.CHANGE_VALIDATION_AWAIT === 'true') {
     return eventName === 'merge_group' && String(env.CHANGE_VALIDATION_STATUS ?? '') !== '' ? 'once' : null;
   }
-  if (eventName !== 'pull_request' || !TAKEN.has(env.CHANGE_VALIDATION_OUTCOME)) {
+  if (!TAKEN.has(env.CHANGE_VALIDATION_OUTCOME)) {
+    return null;
+  }
+  if (eventName === 'issue_comment') {
+    return 'wait';
+  }
+  if (eventName !== 'pull_request') {
     return null;
   }
   return payload?.action === 'closed' ? 'merged' : 'wait';
@@ -368,6 +374,15 @@ export async function main({env = process.env, fetchImpl = fetch, sleep = (ms) =
   // A merged pull request's comment is read and posted again after one interval: a merge queue run that
   // read the report before the merge may post after this run's first write, and a single read may fail.
   const maxReads = {once: 1, merged: 2}[plan] ?? Infinity;
+  // The report's status leaves out stages another sender requested, though its markdown shows them.
+  const othersMoving = async () => {
+    const answer = await readReport({apiUrl, apiKey, request: {workspace_id: workspaceId, reference: request.reference, trusted_providers: 'any'}, fetchImpl});
+    if (answer.status >= 200 && answer.status < 300) {
+      return isObject(answer.body) && checksMoving(answer.body);
+    }
+    return answer.status < 400 || answer.status >= 500 || answer.status === 429;
+  };
+  let othersSettled = false;
   for (let reads = 1; ; reads += 1) {
     const answer = await readReport({apiUrl, apiKey, request, fetchImpl});
     const ok = answer.status >= 200 && answer.status < 300;
@@ -404,7 +419,16 @@ export async function main({env = process.env, fetchImpl = fetch, sleep = (ms) =
         log(`${commentLabel}: not posted this time (${error.message})`);
       }
       if (plan === 'wait' && posted && analysesFinished(latestReport) && !checksMoving(latestReport)) {
-        return;
+        if (othersSettled) {
+          return;
+        }
+        othersSettled = !(await othersMoving());
+        // The report just posted may predate the last of those results, so it is read and posted once more.
+        if (othersSettled) {
+          continue;
+        }
+      } else {
+        othersSettled = false;
       }
     } else {
       log(`${commentLabel}: skipped a read, mabl answered ${ok ? reason : describeAnswer(answer)}`);

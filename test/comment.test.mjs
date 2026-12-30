@@ -42,19 +42,22 @@ const DONE = json(200, reportOf({analysed: [true], text: 'done'}));
 
 // mabl's report route and GitHub's GraphQL, on a clock that sleeping moves. `reports` answers each
 // read in order, the last repeating; `comments` is the pull request's, which the mutations change.
+// `anySender` answers each read for every sender's checks the same way.
 // `graphqlAnswer(query)` may answer a GraphQL call in place of the store.
-function stub({reports = [DONE], comments = [], viewer = VIEWER, graphqlAnswer = () => undefined, pullRequestHead} = {}) {
+function stub({reports = [DONE], anySender = [DONE], comments = [], viewer = VIEWER, graphqlAnswer = () => undefined, pullRequestHead} = {}) {
   const calls = [];
   let clock = Date.parse('2026-11-18T12:00:00Z');
   const store = comments.map((comment) => ({...comment}));
   const answers = [...reports];
+  const anySenderAnswers = [...anySender];
   let created = 0;
   const fetchImpl = async (url, init = {}) => {
     const body = init.body ? JSON.parse(init.body) : undefined;
     calls.push({url: String(url), headers: init.headers ?? {}, body, at: clock, redirect: init.redirect});
     let answer;
     if (String(url) === `${MABL}${REPORT_PATH}`) {
-      answer = answers.length > 1 ? answers.shift() : answers[0];
+      const queue = body.trusted_providers === 'any' ? anySenderAnswers : answers;
+      answer = queue.length > 1 ? queue.shift() : queue[0];
     } else if (String(url) === GRAPHQL) {
       const {query, variables} = body;
       answer = graphqlAnswer(query);
@@ -88,7 +91,8 @@ function stub({reports = [DONE], comments = [], viewer = VIEWER, graphqlAnswer =
     sleep: async (ms) => {
       clock += ms;
     },
-    reads: () => calls.filter((call) => call.url === `${MABL}${REPORT_PATH}`),
+    reads: () => calls.filter((call) => call.url === `${MABL}${REPORT_PATH}` && call.body.trusted_providers === 'caller'),
+    anySenderReads: () => calls.filter((call) => call.url === `${MABL}${REPORT_PATH}` && call.body.trusted_providers === 'any'),
     creates: () => graphql('addComment'),
     updates: () => graphql('updateIssueComment'),
   };
@@ -157,7 +161,7 @@ describe('the comment on a pull_request stage request', () => {
     const reads = stubbed.reads();
     assert.deepEqual(
       reads.map((read) => read.at - reads[0].at),
-      [0, 1, 2, 3].map((n) => n * POLL_INTERVAL_MS),
+      [0, 1, 2, 3, 3].map((n) => n * POLL_INTERVAL_MS),
     );
     assert.deepEqual(reads[0].body, {workspace_id: 'ws-w', reference: {type: 'pull_request', id: 'github.com/org/repo#7'}, trusted_providers: 'caller', format: 'markdown'});
     assert.equal(stubbed.creates().length, 1);
@@ -165,7 +169,7 @@ describe('the comment on a pull_request stage request', () => {
     assert.deepEqual(stubbed.store, [{id: 'IC_new1', body: bodyOf('done'), author: OURS}]);
     assert.deepEqual(
       lines.filter((line) => line.startsWith("pull request #7's comment: ")),
-      ['created', 'unchanged', 'updated', 'updated'].map((what) => `pull request #7's comment: ${what}`),
+      ['created', 'unchanged', 'updated', 'updated', 'unchanged'].map((what) => `pull request #7's comment: ${what}`),
     );
     assert.deepEqual(warnings(lines), []);
   });
@@ -256,7 +260,7 @@ describe('the comment on a pull_request stage request', () => {
     const stubbed = stub({reports: [json(429, {}), json(200, reportOf({text: 'a'})), DONE]});
     const lines = await step(stubbed);
 
-    assert.equal(stubbed.reads().length, 3);
+    assert.equal(stubbed.reads().length, 4);
     assert.deepEqual(warnings(lines), []);
     assert.ok(lines.includes("pull request #7's comment: skipped a read, mabl answered HTTP 429"));
     assert.deepEqual(
@@ -273,7 +277,7 @@ describe('the comment on a pull_request stage request', () => {
     });
     const lines = await step(stubbed);
 
-    assert.equal(stubbed.reads().length, 4);
+    assert.equal(stubbed.reads().length, 5);
     assert.deepEqual(warnings(lines), []);
     assert.ok(lines.includes("pull request #7's comment: skipped a read, mabl answered HTTP 503"));
     assert.ok(lines.includes("pull request #7's comment: skipped a read, mabl answered no answer: socket hang up"));
@@ -292,7 +296,7 @@ describe('the comment on a pull_request stage request', () => {
     });
     const lines = await step(stubbed);
 
-    assert.equal(stubbed.reads().length, 2);
+    assert.equal(stubbed.reads().length, 3);
     assert.ok(lines.includes("pull request #7's comment: not posted this time (HTTP 502)"));
     assert.deepEqual(stubbed.store.map((comment) => comment.body), [bodyOf('done')]);
   });
@@ -537,11 +541,12 @@ describe('the comment on a merge queue entry', () => {
 });
 
 describe('when the comment step posts nothing', () => {
-  it('is off unless comment is true, and off for commands, pull requests closed without merging and requests mabl did not take', async () => {
+  it('is off unless comment is true, and off for pull requests closed without merging and requests mabl did not take', async () => {
     for (const [env, payload] of [
       [{CHANGE_VALIDATION_COMMENT: ''}, undefined],
       [{CHANGE_VALIDATION_COMMENT: 'false'}, undefined],
-      [{GITHUB_EVENT_NAME: 'issue_comment'}, {action: 'created'}],
+      [{GITHUB_EVENT_NAME: 'issue_comment', CHANGE_VALIDATION_OUTCOME: 'skipped'}, {action: 'created'}],
+      [{GITHUB_EVENT_NAME: 'issue_comment', CHANGE_VALIDATION_OUTCOME: 'superseded'}, {action: 'created'}],
       [{CHANGE_VALIDATION_OUTCOME: 'skipped'}, {action: 'closed'}],
       [{CHANGE_VALIDATION_OUTCOME: 'superseded'}, {action: 'closed'}],
       [{CHANGE_VALIDATION_OUTCOME: 'no_change_agent'}, {action: 'closed'}],
@@ -576,7 +581,7 @@ describe("the comment with send 'false'", () => {
       });
       const lines = await step(stubbed, {...COMMENT_ONLY, GITHUB_EVENT_NAME: eventName}, payload);
 
-      assert.equal(stubbed.reads().length, 5);
+      assert.equal(stubbed.reads().length, 6);
       assert.equal(stubbed.creates().length, 0);
       assert.equal(stubbed.updates().length, 2);
       assert.equal(stubbed.store[0].body, bodyOf('done', 's1-as'));
@@ -590,11 +595,31 @@ describe("the comment with send 'false'", () => {
     });
   }
 
+  it("keeps the comment current after a comment's own request mabl took, as after a push's", async () => {
+    for (const [send, outcome] of [['', 'accepted'], ['true', 'duplicate']]) {
+      const waiting = json(200, reportOf({analysed: [true], text: 'waiting', checks: ['waiting']}));
+      const stubbed = stub({
+        reports: [waiting, waiting, json(200, reportOf({analysed: [true], text: 'passed', checks: ['passed']}))],
+        comments: [{id: 'IC_1', body: bodyOf('failed', 's1-as'), author: OURS}],
+      });
+      const lines = await step(
+        stubbed,
+        {GITHUB_EVENT_NAME: 'issue_comment', CHANGE_VALIDATION_SEND: send, CHANGE_VALIDATION_OUTCOME: outcome},
+        {action: 'created', issue: {number: 7, pull_request: {url: 'x'}}},
+      );
+
+      assert.equal(stubbed.reads().at(-1).at - stubbed.reads()[0].at, 2 * POLL_INTERVAL_MS, outcome);
+      assert.equal(stubbed.store[0].body, bodyOf('passed', 's1-as'), outcome);
+      assert.deepEqual(warnings(lines), [], outcome);
+    }
+  });
+
   it('keeps reading while a check waits on the agent or runs its tests, though every analysis is there', async () => {
     const issueComment = ['issue_comment', {action: 'created', issue: {number: 7, pull_request: {url: 'x'}}}];
     const pullRequest = ['pull_request', {action: 'synchronize'}];
     for (const [label, env, [eventName, payload], moving] of [
       ['comment, waiting', COMMENT_ONLY, issueComment, 'waiting'],
+      ["comment's own request, waiting", {}, issueComment, 'waiting'],
       ['send: false on a push, waiting', COMMENT_ONLY, pullRequest, 'waiting'],
       ['stage request, running', {}, pullRequest, 'running'],
     ]) {
@@ -614,7 +639,43 @@ describe("the comment with send 'false'", () => {
     const stubbed = stub({reports: [json(200, reportOf({analysed: [true], text: 'queue not yet', checks: ['passed', 'not_requested', 'cant_tell']}))]});
     await step(stubbed);
 
-    assert.equal(stubbed.reads().length, 1);
+    assert.deepEqual(stubbed.reads().map((read) => read.at), Array(2).fill(stubbed.reads()[0].at));
+  });
+
+  it("keeps reading until another sender's checks finish too, then posts what they ended on", async () => {
+    const ownDone = (text) => json(200, reportOf({analysed: [true], text, checks: ['passed']}));
+    const others = (check) => json(200, reportOf({analysed: [true], checks: ['passed', check]}));
+    for (const env of [{}, {...COMMENT_ONLY, GITHUB_EVENT_NAME: 'pull_request'}]) {
+      const stubbed = stub({
+        reports: [ownDone('app running'), ownDone('app running'), ownDone('app running'), ownDone('app failed')],
+        anySender: [others('waiting'), json(503, {}), others('failed')],
+        comments: [{id: 'IC_1', body: bodyOf('app running', 's1-as'), author: OURS}],
+      });
+      const lines = await step(stubbed, env, {action: 'synchronize'});
+
+      assert.equal(stubbed.store[0].body, bodyOf('app failed', 's1-as'));
+      const start = stubbed.reads()[0].at;
+      assert.deepEqual(stubbed.anySenderReads().map((read) => read.at - start), [0, 1, 2].map((n) => n * POLL_INTERVAL_MS));
+      assert.equal(stubbed.reads().at(-1).at - start, 2 * POLL_INTERVAL_MS);
+      assert.deepEqual(stubbed.anySenderReads()[0].body, {workspace_id: 'ws-w', reference: {type: 'pull_request', id: 'github.com/org/repo#7'}, trusted_providers: 'any'});
+      assert.deepEqual(warnings(lines), []);
+    }
+  });
+
+  it("stops at comment-wait-minutes while another sender's checks still run", async () => {
+    const stubbed = stub({reports: [DONE], anySender: [json(200, reportOf({checks: ['running']}))]});
+    await step(stubbed, {COMMENT_WAIT_MINUTES: '2'});
+
+    assert.equal(stubbed.reads().at(-1).at - stubbed.reads()[0].at, 2 * MINUTE);
+  });
+
+  it("stops as before when mabl refuses the read of other senders' checks", async () => {
+    const stubbed = stub({reports: [DONE], anySender: [json(403, {})]});
+    const lines = await step(stubbed);
+
+    assert.equal(stubbed.anySenderReads().length, 1);
+    assert.equal(stubbed.reads().length, 2);
+    assert.deepEqual(warnings(lines), []);
   });
 
   it("ends on the merged run's report when a pull request run's last write lands after it", async () => {
@@ -702,7 +763,7 @@ describe("the comment with send 'false'", () => {
     });
     await step(stubbed, COMMENT_ONLY);
 
-    assert.equal(stubbed.reads().length, 2);
+    assert.equal(stubbed.reads().length, 3);
     assert.equal(stubbed.updates().length, 0);
     assert.equal(stubbed.store[0].body, bodyOf('final', 's1-as'));
   });
@@ -769,14 +830,6 @@ describe("the comment with send 'false'", () => {
       const stubbed = stub();
       await step(stubbed, env);
       assert.equal(stubbed.calls.length, 0, JSON.stringify(env));
-    }
-  });
-
-  it('keeps no comment after a sent issue_comment request', async () => {
-    for (const send of ['', 'true']) {
-      const stubbed = stub();
-      await step(stubbed, {GITHUB_EVENT_NAME: 'issue_comment', CHANGE_VALIDATION_SEND: send}, {action: 'created'});
-      assert.equal(stubbed.calls.length, 0, send);
     }
   });
 });
