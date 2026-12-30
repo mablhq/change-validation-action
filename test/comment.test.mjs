@@ -655,11 +655,14 @@ describe("the comment with send 'false'", () => {
 
     for (const [name, checks] of [
       ['a suite passed', [{kind: 'suite', status: 'passed'}]],
-      ['a suite failed', [{kind: 'suite', status: 'failed'}]],
+      ['a suite was waived', [{kind: 'suite', status: 'waived'}]],
       ['mabl refused the impacted tests', [{kind: 'impacted', status: 'cant_tell', dispatch: {state: 'refused'}}]],
       ['the analysis failed', [{kind: 'impacted', status: 'cant_tell', dispatch: {state: 'nothing_to_run'}}]],
       ["the change doesn't reach the stage's application", [{kind: 'impacted', status: 'not_applicable'}]],
-      ['a report-only check was refused', [{kind: 'impacted', status: 'report_only', dispatch: {state: 'refused'}}]],
+      ['only a report-only check, which gets no analysis, is left', [{kind: 'impacted', status: 'report_only'}]],
+      ['a waived check was dispatched', [{kind: 'impacted', status: 'waived', dispatch: {state: 'dispatched'}}]],
+      ['a waived check ran dry', [{kind: 'impacted', status: 'waived', dispatch: {state: 'dry_run'}}]],
+      ['a waived check was refused', [{kind: 'impacted', status: 'waived', dispatch: {state: 'refused'}}]],
     ]) {
       it(`stops once ${name}`, async () => {
         const stubbed = stub({reports: [report([{...checks[0], status: 'waiting', dispatch: undefined}], {text: 'waiting'}), report(checks)]});
@@ -670,16 +673,24 @@ describe("the comment with send 'false'", () => {
       });
     }
 
-    for (const status of ['report_only', 'waived']) {
-      it(`keeps reading while a ${status} impacted check has no finished dispatch`, async () => {
-        const check = (state) => [{kind: 'impacted', status, ...(state ? {dispatch: {state}} : {})}];
-        const stubbed = stub({reports: [report(check(), {text: 'asked'}), report(check('reserved'), {text: 'asked'}), report(check('nothing_to_run'))]});
-        await step(stubbed);
+    const waived = (state) => [{kind: 'impacted', status: 'waived', ...(state ? {dispatch: {state}} : {})}];
 
-        assert.equal(waited(stubbed), 2 * POLL_INTERVAL_MS);
-        assert.equal(stubbed.store[0].body, bodyOf('settled'));
-      });
-    }
+    it('keeps reading while a waived impacted check has no finished dispatch', async () => {
+      const stubbed = stub({reports: [report(waived(), {text: 'asked'}), report(waived('reserved'), {text: 'asked'}), report(waived('nothing_to_run'))]});
+      await step(stubbed);
+
+      assert.equal(waited(stubbed), 2 * POLL_INTERVAL_MS);
+      assert.equal(stubbed.store[0].body, bodyOf('settled'));
+    });
+
+    it("keeps reading while another sender's waived impacted check has no finished dispatch", async () => {
+      const own = report([{kind: 'suite', status: 'passed'}]);
+      const stubbed = stub({reports: [own], anySender: [report(waived()), report(waived('nothing_to_run'))]});
+      await step(stubbed);
+
+      assert.equal(waited(stubbed), POLL_INTERVAL_MS);
+      assert.equal(stubbed.anySenderReads().length, 2);
+    });
 
     it("keeps reading after a push until a request for the new head settles", async () => {
       const passed = [{kind: 'suite', status: 'passed'}];

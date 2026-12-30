@@ -3,8 +3,8 @@
 ## 1.1.9
 
 - With `comment: true`, the job now ends once the requested checks have their results when no impact analysis is
-  coming: the stage only runs suites, mabl refused the pull request's mabl branch, or the analysis failed. Before, it
-  ran until `comment-wait-minutes`, though the comment was already final.
+  coming: the stage runs no impacted tests, mabl refused the pull request's mabl branch, or the analysis failed.
+  Before, it ran until `comment-wait-minutes`, though the comment was already final.
 
 ## 1.1.8
 

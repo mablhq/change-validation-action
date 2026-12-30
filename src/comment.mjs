@@ -14,9 +14,8 @@ export const REPORT_PATH = '/changeValidation/report';
 export const MARKER = '<!-- mabl-change-validation -->';
 const DATA_PREFIX = '<!-- mabl-change-validation-data ';
 const DATA_SUFFIX = ' -->';
-// Check statuses that don't say whether the check's analysis is in, and the dispatch states that do.
-const UNANALYZED_STATUSES = new Set(['report_only', 'waived']);
-const FINISHED_DISPATCHES = new Set(['dispatched', 'nothing_to_run', 'dry_run', 'refused']);
+// The dispatch states that say a waived check's analysis is in; its status doesn't.
+const FINISHED_DISPATCH_STATES = new Set(['dispatched', 'nothing_to_run', 'dry_run', 'refused']);
 export const POLL_INTERVAL_MS = 20_000;
 const NO_CHANGE_AGENT = 'no_change_agent';
 const DEFAULT_WAIT_MINUTES = 15;
@@ -76,7 +75,7 @@ export function dataSession(text) {
 }
 
 // Whether every application the change reaches, and mabl can analyse, has its analysis.
-export function analysesFinished(report) {
+export function applicationsAnalyzed(report) {
   return report.applications
     .filter((application) => isObject(application) && application.applies === true && typeof application.mabl_application_id === 'string' && application.mabl_application_id !== '')
     .every((application) => isObject(application.analysis));
@@ -110,18 +109,20 @@ export function checksMoving(report) {
   return stages.some((stage) => Array.isArray(stage?.checks) && stage.checks.some((check) => check?.status === 'waiting' || check?.status === 'running'));
 }
 
-// Whether no analysis is still to come for the pull request's current requests. Other checks read `waiting` until
-// theirs is in. With no request at the current head, as just after a push, one may still be on its way.
-export function analysesSettled(report) {
-  const stages = Array.isArray(report.status?.stages) ? report.status.stages : [];
-  const requested = stages
+// The checks requested at the newest head mabl was asked about.
+const requestedChecks = (report) =>
+  (Array.isArray(report.status?.stages) ? report.status.stages : [])
     .filter((stage) => stage?.outdated !== true && Array.isArray(stage?.checks))
     .flatMap((stage) => stage.checks)
     .filter((check) => isObject(check) && check.status !== 'not_requested');
-  if (requested.length === 0) {
-    return analysesFinished(report);
-  }
-  return !requested.some((check) => check.kind === 'impacted' && UNANALYZED_STATUSES.has(check.status) && !FINISHED_DISPATCHES.has(check.dispatch?.state));
+
+const awaitsWaivedAnalysis = (check) => check.kind === 'impacted' && check.status === 'waived' && !FINISHED_DISPATCH_STATES.has(check.dispatch?.state);
+
+// Whether no analysis is still to come, other than for the checks `checksMoving` sees. With every requested stage
+// outdated, a request for the new head may still be on its way.
+export function analysesSettled(report) {
+  const requested = requestedChecks(report);
+  return requested.length === 0 ? applicationsAnalyzed(report) : !requested.some(awaitsWaivedAnalysis);
 }
 
 // Why a report can't be posted, or null.
@@ -395,7 +396,7 @@ export async function main({env = process.env, fetchImpl = fetch, sleep = (ms) =
   const othersMoving = async () => {
     const answer = await readReport({apiUrl, apiKey, request: {workspace_id: workspaceId, reference: request.reference, trusted_providers: 'any'}, fetchImpl});
     if (answer.status >= 200 && answer.status < 300) {
-      return isObject(answer.body) && checksMoving(answer.body);
+      return isObject(answer.body) && (checksMoving(answer.body) || requestedChecks(answer.body).some(awaitsWaivedAnalysis));
     }
     return answer.status < 400 || answer.status >= 500 || answer.status === 429;
   };
