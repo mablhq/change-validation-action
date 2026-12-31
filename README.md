@@ -85,7 +85,7 @@ policies to start from:
 | Policy | For |
 |---|---|
 | [examples/policy.yaml](examples/policy.yaml) | A preview per pull request, and a merge queue that must pass |
-| [examples/policy-shared-staging.yaml](examples/policy-shared-staging.yaml) | No previews: list the impacted tests on the pull request with `dry-run: true`, run them after the merge deploys |
+| [examples/policy-shared-staging.yaml](examples/policy-shared-staging.yaml) | No previews: list the impacted tests on the pull request, run them after the merge deploys |
 | [examples/policy-monorepo.yaml](examples/policy-monorepo.yaml) | More than one application in a repository |
 | [examples/policy-mabl-branches.yaml](examples/policy-mabl-branches.yaml) | Tests updated on a mabl branch alongside the code |
 

@@ -14,8 +14,8 @@ applications:
       environment: '[environment-id]'
       credentials: '[credentials-id]'
     stages:
-      # Each pull request: list the impacted tests for the reviewer, without running them. Set `dry-run: true` in the
-      # workflow that asks for this stage, or its tests run against staging, which doesn't have the change yet.
+      # Each pull request: list the impacted tests for the reviewer, without running them. This needs `dry-run: true`
+      # in the workflow that asks for the stage. Otherwise the tests run on staging, which doesn't have the change yet.
       pull_request:
         checks:
           - kind: impacted
