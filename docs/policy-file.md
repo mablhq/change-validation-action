@@ -361,7 +361,7 @@ change back.
 |---|---|---|---|
 | `kind` | Yes | | `impacted`. |
 | `must_pass` | No | `false` | Whether the change is blocked when the check fails. Can't be `true` when `run` is `false`. |
-| `run` | No | `true` | Whether the impacted tests run. With `false`, the check reports the impacted tests without running them. |
+| `run` | No | `true` | Whether the stage runs the impacted tests. With `false`, mabl starts no impact analysis for the check, so it lists no tests or coverage gaps. To list them without running anything, ask for the stage with the action's [`dry-run` input](../README.md#the-actions-inputs) instead. |
 | `retry_failed` | No | The value of `must_pass` | Whether a failed test runs once more. |
 | `budget_minutes` | No | `50` | Minutes the check may take, from 30 to 120. |
 | `when_nothing_ran` | No | `clear` | The outcome when the analysis succeeds and leaves no test to run. `clear`, the only value, counts the check as passed. |
