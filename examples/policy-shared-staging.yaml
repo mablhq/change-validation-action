@@ -14,11 +14,11 @@ applications:
       environment: '[environment-id]'
       credentials: '[credentials-id]'
     stages:
-      # Each pull request: list the impacted tests for the reviewer, without running them.
+      # Each pull request: list the impacted tests for the reviewer, without running them. This needs `dry-run: true`
+      # in the workflow that asks for the stage. Otherwise the tests run on staging, which doesn't have the change yet.
       pull_request:
         checks:
           - kind: impacted
-            run: false
       # After a merge deploys to staging: the smoke suite and the impacted tests must pass. `scope: revision`
       # makes the stage belong to the deployed commit, so no pull request waits on it.
       staging:

@@ -361,12 +361,17 @@ change back.
 |---|---|---|---|
 | `kind` | Yes | | `impacted`. |
 | `must_pass` | No | `false` | Whether the change is blocked when the check fails. Can't be `true` when `run` is `false`. |
-| `run` | No | `true` | Whether the impacted tests run. With `false`, the check reports the impacted tests without running them. |
+| `run` | No | `true` | Whether mabl finds and runs the impacted tests. `false` turns both off, so the check lists no tests. See [Preview the impacted tests](#preview-the-impacted-tests). |
 | `retry_failed` | No | The value of `must_pass` | Whether a failed test runs once more. |
 | `budget_minutes` | No | `50` | Minutes the check may take, from 30 to 120. |
 | `when_nothing_ran` | No | `clear` | The outcome when the analysis succeeds and leaves no test to run. `clear`, the only value, counts the check as passed. |
 | `waiver` | No | None | A mapping with one key, `label`: the pull request label that waives the check, as in `waiver: {label: skip-smoke}`. See [Waivers](#waivers). |
 | `include`, `exclude`, `trusted`, `logins_from`, `others`, `run_mabl_branch_tests` | No | The top-level `impacted` rules | [Impacted test rules](#impacted-test-rules) for this check only. |
+
+#### Preview the impacted tests
+
+To see which tests a change impacts without running them, keep `run: true` and set `dry-run: true` in the workflow
+that asks for the stage. A dry run covers the whole stage, so its suites don't run either.
 
 ### How mabl counts a check
 
